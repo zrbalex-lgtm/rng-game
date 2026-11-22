@@ -1,0 +1,419 @@
+// UI layer for the mobile layout. All DOM work lives here.
+// For a PC version: keep auras/storage/rng/game, rewrite only this file + CSS.
+
+(() => {
+  const $ = s => document.querySelector(s);
+
+  const el = {
+    slotList: $('#slot-list'),
+    playerName: $('#player-name'),
+    rollCount: $('#roll-count'),
+    bestAura: $('#best-aura'),
+    card: $('#roll-card'),
+    tier: $('#roll-tier'),
+    name: $('#roll-name'),
+    chance: $('#roll-chance'),
+    btnRoll: $('#btn-roll'),
+    btnInv: $('#btn-inventory'),
+    btnSwitch: $('#btn-switch'),
+    btnDev: $('#btn-dev'),
+    invModal: $('#modal-inventory'),
+    invGrid: $('#inv-grid'),
+    invProgress: $('#inv-progress'),
+    devModal: $('#modal-dev'),
+    devSelect: $('#dev-aura'),
+    toastWrap: $('#toast-wrap'),
+    ach: $('#achievement'),
+    achTitle: $('#ach-title'),
+    achName: $('#ach-name'),
+    achText: $('#ach-text'),
+    achClose: $('#ach-close'),
+    achSparks: $('#ach-sparks')
+  };
+
+  let rolling = false;
+
+  // ---------- Screens ----------
+
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  }
+
+  // ---------- Account slots ----------
+
+  function renderSlots() {
+    el.slotList.innerHTML = '';
+    for (let i = 0; i < Storage.SLOTS; i++) {
+      el.slotList.appendChild(buildSlot(i));
+    }
+  }
+
+  function buildSlot(i) {
+    const data = Storage.load(i);
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+
+    const info = document.createElement('div');
+    info.className = 'slot-info';
+    const name = document.createElement('div');
+    name.className = 'slot-name';
+    const meta = document.createElement('div');
+    meta.className = 'slot-meta';
+    info.append(name, meta);
+
+    const actions = document.createElement('div');
+    actions.className = 'slot-actions';
+    slot.append(info, actions);
+
+    if (data) {
+      name.textContent = data.name; // textContent avoids HTML injection from names
+      meta.textContent = `${(data.rolls || 0).toLocaleString('en-US')} rolls · ${Game.ownedCount({ inventory: data.inventory || {} })}/${AURAS.length} auras`;
+
+      const play = makeBtn('Play', 'btn small primary', () => enterGame(i));
+      const del = makeBtn('Delete', 'btn small danger', () => {
+        // Two taps to delete, no browser confirm() dialog.
+        if (del.classList.contains('armed')) {
+          Storage.remove(i);
+          renderSlots();
+        } else {
+          del.classList.add('armed');
+          del.textContent = 'Sure?';
+          setTimeout(() => { del.classList.remove('armed'); del.textContent = 'Delete'; }, 2500);
+        }
+      });
+      actions.append(play, del);
+      slot.addEventListener('click', e => { if (e.target === slot || info.contains(e.target)) enterGame(i); });
+    } else {
+      slot.classList.add('empty');
+      name.textContent = `Slot ${i + 1}`;
+      meta.textContent = 'Empty';
+      actions.append(makeBtn('New', 'btn small primary', () => showCreateForm(slot, i)));
+    }
+    return slot;
+  }
+
+  function showCreateForm(slot, i) {
+    slot.innerHTML = '';
+    slot.classList.add('creating');
+    const input = document.createElement('input');
+    input.className = 'name-input';
+    input.maxLength = 16;
+    input.placeholder = `Player ${i + 1}`;
+    const ok = makeBtn('Create', 'btn small primary', submit);
+    const cancel = makeBtn('✕', 'btn small secondary', renderSlots);
+    slot.append(input, ok, cancel);
+    input.focus();
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+
+    function submit() {
+      const n = input.value.trim() || `Player ${i + 1}`;
+      Storage.create(i, n);
+      enterGame(i);
+    }
+  }
+
+  function makeBtn(text, cls, onClick) {
+    const b = document.createElement('button');
+    b.className = cls;
+    b.textContent = text;
+    b.addEventListener('click', e => { e.stopPropagation(); onClick(); });
+    return b;
+  }
+
+  function enterGame(i) {
+    if (!Game.start(i)) return;
+    resetCard();
+    updateHud();
+    showScreen('screen-game');
+  }
+
+  // ---------- HUD ----------
+
+  function updateHud() {
+    const d = Game.data;
+    el.playerName.textContent = d.name;
+    el.rollCount.textContent = d.rolls.toLocaleString('en-US');
+    const best = getAura(d.best);
+    el.bestAura.textContent = best ? best.name : '—';
+    el.bestAura.style.color = best ? TIERS[best.tier].color : '';
+  }
+
+  // ---------- Roll card ----------
+
+  function resetCard() {
+    el.card.className = 'roll-card';
+    el.card.style.setProperty('--c', TIERS.common.color);
+    el.tier.innerHTML = '&nbsp;';
+    el.name.textContent = 'Tap Roll';
+    el.chance.innerHTML = '&nbsp;';
+  }
+
+  function paint(aura, final) {
+    el.card.style.setProperty('--c', TIERS[aura.tier].color);
+    el.name.textContent = aura.name;
+    el.tier.textContent = final ? TIERS[aura.tier].label : ' ';
+    el.chance.textContent = final ? formatChance(aura.chance) : ' ';
+  }
+
+  // Cheap "tick" pulse using the Web Animations API (transform only, GPU friendly).
+  function pulse() {
+    if (el.name.animate) {
+      el.name.animate(
+        [{ transform: 'scale(1.12)', opacity: 0.6 }, { transform: 'scale(1)', opacity: 1 }],
+        { duration: 110, easing: 'ease-out' }
+      );
+    }
+  }
+
+  function startRoll(forced) {
+    if (rolling || !Game.data) return;
+    rolling = true;
+    el.btnRoll.disabled = true;
+
+    const result = forced || RNG.roll();
+    const rare = result.chance >= RARE_THRESHOLD;
+    const steps = rare ? 22 : 14;
+    const growth = rare ? 1.11 : 1.13;
+    let step = 0;
+    let delay = 45;
+
+    el.card.className = 'roll-card spinning';
+    if (rare) document.body.classList.add('suspense');
+
+    const tick = () => {
+      step++;
+      if (step >= steps) {
+        if (rare) {
+          el.card.classList.add('charging');
+          setTimeout(() => reveal(result), 550);
+        } else {
+          reveal(result);
+        }
+        return;
+      }
+      paint(RNG.randomDisplay(), false);
+      pulse();
+      delay *= growth;
+      setTimeout(tick, delay);
+    };
+    tick();
+  }
+
+  function reveal(aura) {
+    paint(aura, true);
+    el.card.className = `roll-card revealed tier-${aura.tier}`;
+    document.body.classList.remove('suspense');
+
+    const res = Game.record(aura);
+    updateHud();
+
+    if (res.isNew) toast(`New aura discovered: ${aura.name}`, TIERS[aura.tier].color);
+    if (res.isRarest) setTimeout(() => showAchievement(aura, res.firstRarest), 450);
+
+    setTimeout(() => {
+      rolling = false;
+      el.btnRoll.disabled = false;
+    }, 250);
+  }
+
+  // ---------- Toasts ----------
+
+  function toast(text, color) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = text;
+    if (color) t.style.setProperty('--c', color);
+    el.toastWrap.appendChild(t);
+    setTimeout(() => t.classList.add('out'), 2600);
+    setTimeout(() => t.remove(), 3000);
+  }
+
+  // ---------- Rarest aura achievement ----------
+
+  function buildSparks() {
+    // Built once; the CSS animation restarts each time the popup is shown.
+    const count = 14;
+    for (let i = 0; i < count; i++) {
+      const s = document.createElement('span');
+      const angle = (i / count) * Math.PI * 2;
+      const dist = 110 + Math.random() * 50;
+      s.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+      s.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+      s.style.animationDelay = `${Math.random() * 0.15}s`;
+      el.achSparks.appendChild(s);
+    }
+  }
+
+  function showAchievement(aura, first) {
+    el.achTitle.textContent = first ? 'ACHIEVEMENT UNLOCKED' : 'LEGENDARY PULL AGAIN!';
+    el.achName.textContent = aura.name;
+    el.achText.textContent = first
+      ? `You rolled the rarest aura in the game (${formatChance(aura.chance)}). Almost nobody gets this!`
+      : `You got the rarest aura again (${formatChance(aura.chance)}). You now own ${Game.data.inventory[aura.id]}.`;
+    el.ach.classList.remove('show');
+    void el.ach.offsetWidth; // restart CSS animations
+    el.ach.classList.add('show');
+    el.ach.setAttribute('aria-hidden', 'false');
+  }
+
+  function hideAchievement() {
+    el.ach.classList.remove('show');
+    el.ach.setAttribute('aria-hidden', 'true');
+  }
+
+  // ---------- Inventory ----------
+
+  function renderInventory() {
+    const inv = Game.data.inventory;
+    el.invGrid.innerHTML = '';
+    // Most common first, rarest at the bottom.
+    [...AURAS].sort((a, b) => a.chance - b.chance).forEach(aura => {
+      const count = inv[aura.id] || 0;
+      const item = document.createElement('div');
+      item.className = 'inv-item' + (count ? '' : ' locked');
+      item.style.setProperty('--c', TIERS[aura.tier].color);
+
+      const name = document.createElement('div');
+      name.className = 'inv-name';
+      name.textContent = count ? aura.name : '???';
+
+      const tier = document.createElement('div');
+      tier.className = 'inv-tier';
+      tier.textContent = count ? TIERS[aura.tier].label : 'Locked';
+
+      const chance = document.createElement('div');
+      chance.className = 'inv-chance';
+      chance.textContent = formatChance(aura.chance);
+
+      const cnt = document.createElement('div');
+      cnt.className = 'inv-count';
+      cnt.textContent = count ? `×${count.toLocaleString('en-US')}` : '';
+
+      item.append(name, tier, chance, cnt);
+      el.invGrid.appendChild(item);
+    });
+    el.invProgress.textContent = `${Game.ownedCount()}/${AURAS.length}`;
+  }
+
+  // ---------- Modals ----------
+
+  function openModal(m) {
+    m.classList.add('open');
+    m.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeModal(m) {
+    m.classList.remove('open');
+    m.setAttribute('aria-hidden', 'true');
+  }
+
+  function anyModalOpen() {
+    return !!document.querySelector('.modal.open') || el.ach.classList.contains('show');
+  }
+
+  document.querySelectorAll('.modal').forEach(m => {
+    m.addEventListener('click', e => {
+      if (e.target === m || e.target.closest('[data-close]')) closeModal(m);
+    });
+  });
+
+  // ---------- Test panel (temporary) ----------
+
+  function setupDev() {
+    if (!DEV_MODE) {
+      el.btnDev.style.display = 'none';
+      return;
+    }
+    RNG.byRarity.forEach(a => {
+      const o = document.createElement('option');
+      o.value = a.id;
+      o.textContent = `${a.name} (${formatChance(a.chance)})`;
+      el.devSelect.appendChild(o);
+    });
+
+    el.devModal.addEventListener('click', e => {
+      const btn = e.target.closest('[data-dev]');
+      if (!btn) return;
+      const act = btn.dataset.dev;
+
+      if (act === 'force') {
+        closeModal(el.devModal);
+        startRoll(getAura(el.devSelect.value));
+      } else if (act === 'rarest') {
+        closeModal(el.devModal);
+        startRoll(RNG.rarest);
+      } else if (act === 'new') {
+        const a = RNG.byRarity[Math.floor(Math.random() * RNG.byRarity.length)];
+        toast(`New aura discovered: ${a.name}`, TIERS[a.tier].color);
+      } else if (act === 'bulk') {
+        let fresh = 0;
+        let best = null;
+        let gotRarest = false;
+        for (let i = 0; i < 100; i++) {
+          const r = Game.record(RNG.roll(), { save: false });
+          if (r.isNew) fresh++;
+          if (r.isRarest) gotRarest = true;
+          if (!best || r.aura.chance > best.chance) best = r.aura;
+        }
+        Game.persist();
+        updateHud();
+        closeModal(el.devModal);
+        toast(`100 rolls: ${fresh} new, best ${best.name}`, TIERS[best.tier].color);
+        if (gotRarest) showAchievement(RNG.rarest, false);
+      } else if (act === 'unlock') {
+        AURAS.forEach(a => { if (!Game.data.inventory[a.id]) Game.data.inventory[a.id] = 1; });
+        Game.data.best = RNG.rarest.id;
+        Game.persist();
+        updateHud();
+        toast('All auras unlocked');
+      } else if (act === 'reset') {
+        if (btn.classList.contains('armed')) {
+          Game.reset();
+          resetCard();
+          updateHud();
+          closeModal(el.devModal);
+          toast('Account reset');
+        } else {
+          btn.classList.add('armed');
+          const old = btn.textContent;
+          btn.textContent = 'Tap again to confirm';
+          setTimeout(() => { btn.classList.remove('armed'); btn.textContent = old; }, 2500);
+        }
+      }
+    });
+  }
+
+  // ---------- Events ----------
+
+  el.btnRoll.addEventListener('click', () => startRoll());
+  el.btnInv.addEventListener('click', () => { renderInventory(); openModal(el.invModal); });
+  el.btnDev.addEventListener('click', () => openModal(el.devModal));
+  el.btnSwitch.addEventListener('click', () => {
+    if (rolling) return;
+    Game.stop();
+    renderSlots();
+    showScreen('screen-accounts');
+  });
+  el.achClose.addEventListener('click', hideAchievement);
+  el.ach.addEventListener('click', e => { if (e.target === el.ach) hideAchievement(); });
+
+  // Keyboard shortcuts for PC: Space = roll, I = inventory, Esc = close.
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    const inGame = $('#screen-game').classList.contains('active');
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal.open').forEach(closeModal);
+      hideAchievement();
+      return;
+    }
+    if (!inGame || anyModalOpen()) return;
+    if (e.code === 'Space') { e.preventDefault(); startRoll(); }
+    if (e.key === 'i' || e.key === 'I') { renderInventory(); openModal(el.invModal); }
+  });
+
+  // ---------- Init ----------
+
+  buildSparks();
+  setupDev();
+  renderSlots();
+})();

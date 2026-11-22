@@ -1,0 +1,72 @@
+// Game state for the active account. No DOM code here, so a PC UI can reuse it as-is.
+
+// Set to false to hide the temporary test panel button.
+const DEV_MODE = true;
+
+const Game = (() => {
+  let slot = -1;
+  let data = null;
+
+  function migrate(d) {
+    d.inventory = d.inventory || {};
+    d.achievements = d.achievements || {};
+    d.rolls = d.rolls || 0;
+    d.best = d.best || null;
+    return d;
+  }
+
+  function start(i) {
+    const d = Storage.load(i);
+    if (!d) return false;
+    slot = i;
+    data = migrate(d);
+    return true;
+  }
+
+  function stop() {
+    slot = -1;
+    data = null;
+  }
+
+  // Applies a roll result to the account and saves it.
+  function record(aura, { save = true } = {}) {
+    data.rolls++;
+    const prev = data.inventory[aura.id] || 0;
+    data.inventory[aura.id] = prev + 1;
+
+    const isRarest = aura.id === RNG.rarest.id;
+    let firstRarest = false;
+    if (isRarest && !data.achievements.rarest) {
+      data.achievements.rarest = Date.now();
+      firstRarest = true;
+    }
+
+    const best = getAura(data.best);
+    if (!best || aura.chance > best.chance) data.best = aura.id;
+
+    if (save) persist();
+    return { aura, isNew: prev === 0, count: prev + 1, isRarest, firstRarest };
+  }
+
+  function persist() {
+    if (slot >= 0) Storage.save(slot, data);
+  }
+
+  function ownedCount(d = data) {
+    return AURAS.filter(a => (d.inventory[a.id] || 0) > 0).length;
+  }
+
+  function reset() {
+    data.rolls = 0;
+    data.inventory = {};
+    data.achievements = {};
+    data.best = null;
+    persist();
+  }
+
+  return {
+    start, stop, record, persist, ownedCount, reset,
+    get data() { return data; },
+    get slot() { return slot; }
+  };
+})();

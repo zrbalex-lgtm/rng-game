@@ -1,0 +1,27 @@
+// Roll logic, Sol's RNG style: check auras from rarest to most common,
+// each with probability luck / chance. If none hits, the base aura is returned.
+
+const RNG = (() => {
+  const byRarity = [...AURAS].sort((a, b) => b.chance - a.chance); // rarest first
+  const base = byRarity[byRarity.length - 1];
+  const rarest = byRarity[0];
+
+  function roll(luck = 1) {
+    for (const aura of byRarity) {
+      if (aura === base) break;
+      if (Math.random() < luck / aura.chance) return aura;
+    }
+    return base;
+  }
+
+  // Random aura for the "spinning" part of the animation (purely visual).
+  let last = null;
+  function randomDisplay() {
+    let a;
+    do { a = AURAS[Math.floor(Math.random() * AURAS.length)]; } while (a === last);
+    last = a;
+    return a;
+  }
+
+  return { roll, randomDisplay, rarest, base, byRarity };
+})();

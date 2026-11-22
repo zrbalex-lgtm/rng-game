@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0b0d17">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Aura RNG</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ===== Account select screen ===== -->
+  <section id="screen-accounts" class="screen active">
+    <div class="accounts-head">
+      <h1 class="logo">AURA<span>RNG</span></h1>
+      <p class="subtitle">Choose a save slot</p>
+    </div>
+    <div id="slot-list" class="slot-list"></div>
+    <p class="hint">Progress is saved on this device.</p>
+  </section>
+
+  <!-- ===== Main game screen ===== -->
+  <section id="screen-game" class="screen">
+    <header class="topbar">
+      <button id="btn-switch" class="icon-btn" aria-label="Switch account">&#8678;</button>
+      <div class="player">
+        <div id="player-name" class="player-name"></div>
+        <div class="player-stats">
+          Rolls: <b id="roll-count">0</b>
+          <span class="dot">·</span>
+          Best: <b id="best-aura">—</b>
+        </div>
+      </div>
+      <button id="btn-dev" class="icon-btn dev" aria-label="Test panel">&#129514;</button>
+    </header>
+
+    <main class="stage">
+      <div id="roll-card" class="roll-card">
+        <div id="roll-tier" class="roll-tier">&nbsp;</div>
+        <div id="roll-name" class="roll-name">Tap Roll</div>
+        <div id="roll-chance" class="roll-chance">&nbsp;</div>
+      </div>
+    </main>
+
+    <footer class="controls">
+      <button id="btn-inventory" class="btn secondary">Inventory</button>
+      <button id="btn-roll" class="btn primary roll">ROLL</button>
+    </footer>
+  </section>
+
+  <!-- ===== Inventory modal ===== -->
+  <div id="modal-inventory" class="modal" aria-hidden="true">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2>Inventory</h2>
+        <span id="inv-progress" class="inv-progress"></span>
+        <button class="icon-btn" data-close aria-label="Close">&#10005;</button>
+      </div>
+      <div id="inv-grid" class="inv-grid"></div>
+    </div>
+  </div>
+
+  <!-- ===== Test / dev modal (temporary) ===== -->
+  <div id="modal-dev" class="modal" aria-hidden="true">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2>Test panel</h2>
+        <button class="icon-btn" data-close aria-label="Close">&#10005;</button>
+      </div>
+      <div class="dev-body">
+        <label class="dev-label" for="dev-aura">Force next roll result</label>
+        <div class="dev-row">
+          <select id="dev-aura"></select>
+          <button class="btn small primary" data-dev="force">Roll it</button>
+        </div>
+        <button class="btn secondary" data-dev="rarest">Test rarest aura (animation + achievement)</button>
+        <button class="btn secondary" data-dev="new">Test "new aura" toast</button>
+        <button class="btn secondary" data-dev="bulk">Instant roll ×100</button>
+        <button class="btn secondary" data-dev="unlock">Unlock all auras</button>
+        <button class="btn danger" data-dev="reset">Reset this account</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Toasts ===== -->
+  <div id="toast-wrap" class="toast-wrap"></div>
+
+  <!-- ===== Rarest aura achievement popup ===== -->
+  <div id="achievement" class="achievement" aria-hidden="true">
+    <div class="ach-card">
+      <div class="ach-sparks" id="ach-sparks"></div>
+      <div class="ach-badge">&#9733;</div>
+      <div id="ach-title" class="ach-title">ACHIEVEMENT UNLOCKED</div>
+      <div id="ach-name" class="ach-name"></div>
+      <div id="ach-text" class="ach-text"></div>
+      <button id="ach-close" class="btn primary">Awesome!</button>
+    </div>
+  </div>
+
+  <!-- Load order matters: data -> storage -> rng -> game core -> ui -->
+  <script src="js/auras.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/rng.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
