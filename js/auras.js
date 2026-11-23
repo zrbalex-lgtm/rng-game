@@ -43,8 +43,8 @@ const AURAS = [
   { id: 'singularity', name: 'Galaxy',       chance: 16384, tier: 'cosmic' }
 ];
 
-// Rolls at or above this chance get the longer "suspense" animation.
-const RARE_THRESHOLD = 100;
+// Auras at or above this chance (1 in N) can have a full-screen cutscene.
+const CUTSCENE_THRESHOLD = 1000;
 
 function getAura(id) {
   return AURAS.find(a => a.id === id) || null;

@@ -46,6 +46,7 @@
     <footer class="controls">
       <button id="btn-inventory" class="btn secondary">Inventory</button>
       <button id="btn-roll" class="btn primary roll">ROLL</button>
+      <button id="btn-auto" class="btn secondary auto" disabled></button>
     </footer>
   </section>
 
@@ -74,13 +75,25 @@
           <select id="dev-aura"></select>
           <button class="btn small primary" data-dev="force">Roll it</button>
         </div>
-        <button class="btn secondary" data-dev="rarest">Test rarest aura (animation + achievement)</button>
+        <button class="btn secondary" data-dev="rarest">Test Galaxy (cutscene + achievement)</button>
         <button class="btn secondary" data-dev="new">Test "new aura" toast</button>
-        <button class="btn secondary" data-dev="bulk">Instant roll ×100</button>
+        <button class="btn secondary" data-dev="bulk">Instant roll ×100 (unlocks Auto)</button>
         <button class="btn secondary" data-dev="unlock">Unlock all auras</button>
         <button class="btn danger" data-dev="reset">Reset this account</button>
       </div>
     </div>
+  </div>
+
+  <!-- ===== Rare aura cutscene ===== -->
+  <div id="cutscene" class="cutscene" aria-hidden="true">
+    <canvas></canvas>
+    <div class="cs-flash"></div>
+    <div class="cs-teaser"></div>
+    <div class="cs-text">
+      <div class="cs-name"></div>
+      <div class="cs-sub"></div>
+    </div>
+    <div class="cs-hint">tap to continue</div>
   </div>
 
   <!-- ===== Toasts ===== -->
@@ -98,11 +111,12 @@
     </div>
   </div>
 
-  <!-- Load order matters: data -> storage -> rng -> game core -> ui -->
+  <!-- Load order matters: data -> storage -> rng -> game core -> cutscenes -> ui -->
   <script src="js/auras.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/rng.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/cutscenes.js"></script>
   <script src="js/ui.js"></script>
 </body>
 </html>

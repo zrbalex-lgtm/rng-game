@@ -17,6 +17,7 @@
     btnInv: $('#btn-inventory'),
     btnSwitch: $('#btn-switch'),
     btnDev: $('#btn-dev'),
+    btnAuto: $('#btn-auto'),
     invModal: $('#modal-inventory'),
     invGrid: $('#inv-grid'),
     invProgress: $('#inv-progress'),
@@ -136,6 +137,7 @@
     const best = getAura(d.best);
     el.bestAura.textContent = best ? best.name : '—';
     el.bestAura.style.color = best ? TIERS[best.tier].color : '';
+    updateAutoBtn();
   }
 
   // ---------- Roll card ----------
@@ -170,30 +172,24 @@
     rolling = true;
     el.btnRoll.disabled = true;
 
+    // Every roll spins the same way; very rare auras get a cutscene afterwards instead.
     const result = forced || RNG.roll();
-    const rare = result.chance >= RARE_THRESHOLD;
-    const steps = rare ? 22 : 14;
-    const growth = rare ? 1.11 : 1.13;
+    const steps = 14;
     let step = 0;
     let delay = 45;
 
     el.card.className = 'roll-card spinning';
-    if (rare) document.body.classList.add('suspense');
 
     const tick = () => {
       step++;
       if (step >= steps) {
-        if (rare) {
-          el.card.classList.add('charging');
-          setTimeout(() => reveal(result), 550);
-        } else {
-          reveal(result);
-        }
+        if (Cutscene.has(result)) Cutscene.play(result, () => reveal(result));
+        else reveal(result);
         return;
       }
       paint(RNG.randomDisplay(), false);
       pulse();
-      delay *= growth;
+      delay *= 1.13;
       setTimeout(tick, delay);
     };
     tick();
@@ -202,18 +198,52 @@
   function reveal(aura) {
     paint(aura, true);
     el.card.className = `roll-card revealed tier-${aura.tier}`;
-    document.body.classList.remove('suspense');
 
     const res = Game.record(aura);
     updateHud();
 
     if (res.isNew) toast(`New aura discovered: ${aura.name}`, TIERS[aura.tier].color);
+    if (Game.data.rolls === AUTO_UNLOCK_ROLLS) toast('Auto Roll unlocked!', '#4fd1ff');
     if (res.isRarest) setTimeout(() => showAchievement(aura, res.firstRarest), 450);
 
     setTimeout(() => {
       rolling = false;
       el.btnRoll.disabled = false;
+      scheduleAuto();
     }, 250);
+  }
+
+  // ---------- Auto roll ----------
+
+  let auto = false;
+  let autoTimer = 0;
+
+  function updateAutoBtn() {
+    const rolls = Game.data ? Game.data.rolls : 0;
+    if (rolls < AUTO_UNLOCK_ROLLS) {
+      auto = false;
+      el.btnAuto.disabled = true;
+      el.btnAuto.classList.remove('on');
+      el.btnAuto.textContent = `🔒 ${rolls}/${AUTO_UNLOCK_ROLLS}`;
+    } else {
+      el.btnAuto.disabled = false;
+      el.btnAuto.classList.toggle('on', auto);
+      el.btnAuto.textContent = auto ? 'Auto: ON' : 'Auto: OFF';
+    }
+  }
+
+  // Starts the next auto roll unless something is on screen that needs the player.
+  function scheduleAuto() {
+    clearTimeout(autoTimer);
+    if (!auto || rolling || Cutscene.active || el.ach.classList.contains('show')) return;
+    autoTimer = setTimeout(() => { if (auto) startRoll(); }, 400);
+  }
+
+  function setAuto(on) {
+    auto = on;
+    clearTimeout(autoTimer);
+    updateAutoBtn();
+    scheduleAuto();
   }
 
   // ---------- Toasts ----------
@@ -257,8 +287,10 @@
   }
 
   function hideAchievement() {
+    if (!el.ach.classList.contains('show')) return;
     el.ach.classList.remove('show');
     el.ach.setAttribute('aria-hidden', 'true');
+    scheduleAuto();
   }
 
   // ---------- Inventory ----------
@@ -349,6 +381,7 @@
         let fresh = 0;
         let best = null;
         let gotRarest = false;
+        const before = Game.data.rolls;
         for (let i = 0; i < 100; i++) {
           const r = Game.record(RNG.roll(), { save: false });
           if (r.isNew) fresh++;
@@ -359,6 +392,7 @@
         updateHud();
         closeModal(el.devModal);
         toast(`100 rolls: ${fresh} new, best ${best.name}`, TIERS[best.tier].color);
+        if (before < AUTO_UNLOCK_ROLLS && Game.data.rolls >= AUTO_UNLOCK_ROLLS) toast('Auto Roll unlocked!', '#4fd1ff');
         if (gotRarest) showAchievement(RNG.rarest, false);
       } else if (act === 'unlock') {
         AURAS.forEach(a => { if (!Game.data.inventory[a.id]) Game.data.inventory[a.id] = 1; });
@@ -386,10 +420,12 @@
   // ---------- Events ----------
 
   el.btnRoll.addEventListener('click', () => startRoll());
+  el.btnAuto.addEventListener('click', () => setAuto(!auto));
   el.btnInv.addEventListener('click', () => { renderInventory(); openModal(el.invModal); });
   el.btnDev.addEventListener('click', () => openModal(el.devModal));
   el.btnSwitch.addEventListener('click', () => {
     if (rolling) return;
+    setAuto(false);
     Game.stop();
     renderSlots();
     showScreen('screen-accounts');
@@ -397,10 +433,14 @@
   el.achClose.addEventListener('click', hideAchievement);
   el.ach.addEventListener('click', e => { if (e.target === el.ach) hideAchievement(); });
 
-  // Keyboard shortcuts for PC: Space = roll, I = inventory, Esc = close.
+  // Keyboard shortcuts for PC: Space = roll, A = auto, I = inventory, Esc = close.
   document.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     const inGame = $('#screen-game').classList.contains('active');
+    if (Cutscene.active) {
+      if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); Cutscene.tap(); }
+      return;
+    }
     if (e.key === 'Escape') {
       document.querySelectorAll('.modal.open').forEach(closeModal);
       hideAchievement();
@@ -409,10 +449,12 @@
     if (!inGame || anyModalOpen()) return;
     if (e.code === 'Space') { e.preventDefault(); startRoll(); }
     if (e.key === 'i' || e.key === 'I') { renderInventory(); openModal(el.invModal); }
+    if ((e.key === 'a' || e.key === 'A') && !el.btnAuto.disabled) setAuto(!auto);
   });
 
   // ---------- Init ----------
 
+  Cutscene.setup();
   buildSparks();
   setupDev();
   renderSlots();

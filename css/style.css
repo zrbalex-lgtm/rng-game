@@ -24,18 +24,6 @@ body {
   -webkit-user-select: none;
 }
 
-/* Darkening overlay during rare rolls (opacity only, cheap) */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background: #000;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.8s ease;
-  z-index: 0;
-}
-body.suspense::before { opacity: 0.55; }
 
 .screen {
   display: none;
@@ -165,8 +153,6 @@ body.suspense::before { opacity: 0.55; }
 }
 .roll-card.revealed::after { animation: glow-in 0.6s ease-out forwards; }
 .roll-card.revealed .roll-name { animation: pop 0.45s cubic-bezier(.2, 1.6, .4, 1); }
-.roll-card.charging { animation: shake 0.55s linear; }
-.roll-card.charging::after { opacity: 0.35; }
 
 .roll-tier { font-size: 13px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: var(--c); }
 .roll-name {
@@ -184,8 +170,11 @@ body.suspense::before { opacity: 0.55; }
 .roll-card.revealed.tier-divine .roll-name,
 .roll-card.revealed.tier-cosmic .roll-name { text-shadow: 0 0 18px var(--c); }
 
-.controls { display: grid; grid-template-columns: 1fr 1.6fr; gap: 12px; }
-.btn.roll { font-size: 22px; letter-spacing: 3px; padding: 20px; }
+.controls { display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 10px; }
+.controls .btn { padding-left: 8px; padding-right: 8px; }
+.btn.roll { font-size: 22px; letter-spacing: 3px; padding: 20px 8px; }
+.btn.auto { font-size: 14px; }
+.btn.auto.on { background: #123a2a; border-color: #2fd17a; color: #7dffb5; }
 
 @keyframes glow-in {
   0% { opacity: 0; }
@@ -196,14 +185,6 @@ body.suspense::before { opacity: 0.55; }
   0% { transform: scale(0.6); }
   100% { transform: scale(1); }
 }
-@keyframes shake {
-  0%, 100% { transform: translate(0, 0); }
-  20% { transform: translate(-4px, 2px); }
-  40% { transform: translate(4px, -2px); }
-  60% { transform: translate(-3px, -2px); }
-  80% { transform: translate(3px, 2px); }
-}
-
 /* ===== Modals (bottom sheet on mobile) ===== */
 .modal {
   position: fixed;
@@ -273,6 +254,85 @@ body.suspense::before { opacity: 0.55; }
   border: 1px solid var(--line);
   font: inherit;
   font-size: 16px;
+}
+
+/* ===== Rare aura cutscene ===== */
+.cutscene {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.9s ease;
+  overflow: hidden;
+}
+.cutscene.show { opacity: 1; pointer-events: auto; }
+.cutscene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cs-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.cs-flash.go { animation: cs-flash 1.1s ease-out; }
+.cs-teaser {
+  position: absolute;
+  left: 0; right: 0;
+  top: calc(env(safe-area-inset-top) + 14%);
+  text-align: center;
+  color: #c9cde3;
+  font-size: 15px;
+  font-style: italic;
+  letter-spacing: 2px;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.cs-teaser.show { opacity: 0.75; }
+.cs-text {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 15%);
+  text-align: center;
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 1.4s ease, transform 1.4s ease;
+}
+.cs-text.show { opacity: 1; transform: none; }
+.cs-name {
+  font-size: clamp(40px, 12vw, 76px);
+  font-weight: 900;
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: 0.45em;
+  padding-left: 0.45em; /* keeps text centered despite trailing letter-spacing */
+  text-shadow: 0 0 26px var(--c), 0 0 8px var(--c);
+  transition: letter-spacing 2.6s cubic-bezier(.2, .8, .2, 1), padding-left 2.6s cubic-bezier(.2, .8, .2, 1);
+}
+.cs-text.show .cs-name { letter-spacing: 0.16em; padding-left: 0.16em; }
+.cs-sub {
+  margin-top: 10px;
+  color: var(--c);
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+.cs-hint {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 26px);
+  text-align: center;
+  color: #8a93ab;
+  font-size: 13px;
+  letter-spacing: 1px;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.cs-hint.show { opacity: 1; animation: cs-blink 1.8s ease-in-out 0.6s infinite; }
+@keyframes cs-flash {
+  0% { opacity: 0; }
+  8% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes cs-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
 }
 
 /* ===== Toasts ===== */

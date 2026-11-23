@@ -3,6 +3,9 @@
 // Set to false to hide the temporary test panel button.
 const DEV_MODE = true;
 
+// Auto roll unlocks after this many rolls.
+const AUTO_UNLOCK_ROLLS = 100;
+
 const Game = (() => {
   let slot = -1;
   let data = null;
