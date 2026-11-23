@@ -180,7 +180,9 @@ body.suspense::before { opacity: 0.55; }
 
 /* Extra emphasis for top tiers on reveal */
 .roll-card.revealed.tier-mythic .roll-name,
-.roll-card.revealed.tier-secret .roll-name { text-shadow: 0 0 18px var(--c); }
+.roll-card.revealed.tier-secret .roll-name,
+.roll-card.revealed.tier-divine .roll-name,
+.roll-card.revealed.tier-cosmic .roll-name { text-shadow: 0 0 18px var(--c); }
 
 .controls { display: grid; grid-template-columns: 1fr 1.6fr; gap: 12px; }
 .btn.roll { font-size: 22px; letter-spacing: 3px; padding: 20px; }

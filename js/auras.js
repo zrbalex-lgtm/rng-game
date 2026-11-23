@@ -8,7 +8,9 @@ const TIERS = {
   epic:      { label: 'Epic',      color: '#b77bff' },
   legendary: { label: 'Legendary', color: '#ffb347' },
   mythic:    { label: 'Mythic',    color: '#ff5a7a' },
-  secret:    { label: 'Secret',    color: '#fff27a' }
+  secret:    { label: 'Secret',    color: '#fff27a' },
+  divine:    { label: 'Divine',    color: '#7ff5ff' },
+  cosmic:    { label: 'Cosmic',    color: '#ff8cf0' }
 };
 
 const AURAS = [
@@ -25,7 +27,19 @@ const AURAS = [
   { id: 'bloodmoon',   name: 'Blood Moon',        chance: 250,  tier: 'legendary' },
   { id: 'celestial',   name: 'Celestial',         chance: 400,  tier: 'mythic' },
   { id: 'voidwalker',  name: 'Void Walker',       chance: 600,  tier: 'mythic' },
-  { id: 'eclipse',     name: 'Eclipse Sovereign', chance: 1000, tier: 'secret' }
+  { id: 'eclipse',     name: 'Eclipse Sovereign', chance: 1000, tier: 'secret' },
+
+  // Added in update 2
+  { id: 'prism',       name: 'Prism',             chance: 75,    tier: 'epic' },
+  { id: 'phantom',     name: 'Phantom',           chance: 300,   tier: 'legendary' },
+  { id: 'starfall',    name: 'Starfall',          chance: 750,   tier: 'mythic' },
+  { id: 'abyssal',     name: 'Abyssal Tide',      chance: 1500,  tier: 'secret' },
+  { id: 'seraphim',    name: 'Seraphim',          chance: 2048,  tier: 'divine' },
+  { id: 'chronos',     name: 'Chronos',           chance: 3000,  tier: 'divine' },
+  { id: 'nebulacrown', name: 'Nebula Crown',      chance: 4096,  tier: 'divine' },
+  { id: 'oblivion',    name: 'Oblivion',          chance: 6000,  tier: 'cosmic' },
+  { id: 'genesis',     name: 'Genesis',           chance: 10000, tier: 'cosmic' },
+  { id: 'singularity', name: 'Singularity',       chance: 16384, tier: 'cosmic' }
 ];
 
 // Rolls at or above this chance get the longer "suspense" animation.

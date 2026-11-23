@@ -36,8 +36,10 @@ const Game = (() => {
 
     const isRarest = aura.id === RNG.rarest.id;
     let firstRarest = false;
-    if (isRarest && !data.achievements.rarest) {
-      data.achievements.rarest = Date.now();
+    // Key includes the aura id, so adding a new rarest aura later gives a fresh achievement.
+    const achKey = 'rarest_' + aura.id;
+    if (isRarest && !data.achievements[achKey]) {
+      data.achievements[achKey] = Date.now();
       firstRarest = true;
     }
 
