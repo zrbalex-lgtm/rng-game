@@ -134,7 +134,7 @@ const Cutscene = (() => {
   }
 
   // =====================================================================
-  // Scene: Galaxy (1 in 16,384) - the biggest one
+  // Scene: Galaxy (1 in 16,384)
   // Black screen -> stars fade in -> stars swirl and fall into the center
   // -> white flash -> a spiral galaxy unfolds and spins -> name appears.
   // =====================================================================
@@ -653,6 +653,278 @@ const Cutscene = (() => {
         }
         c.globalAlpha = 1;
         c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
+  // =====================================================================
+  // Scene: Hollow Purple (1 in 1,000,000) - the biggest one
+  // Black screen -> a blue orb that pulls energy in -> a red orb that
+  // pushes energy out -> they circle each other with lightning and the
+  // screen shakes -> they fuse into a purple sphere -> the sphere blasts
+  // forward and wipes out everything -> an empty violet void with embers.
+  // =====================================================================
+  SCENES.hollowpurple = () => {
+    const T_BLUE = 1.2;     // blue orb appears
+    const T_RED = 2.8;      // red orb appears
+    const T_PULL = 4.6;     // orbs start circling toward each other
+    const T_FUSE = 7.0;     // collision (flash), purple sphere forms
+    const T_LAUNCH = 8.6;   // sphere blasts forward and fills the screen
+    const T_VOID = 9.6;     // aftermath
+    let stars = [], blueParts = [], redParts = [], embers = [];
+    let cx, cy, W, H, diag;
+
+    function layout(width, height) {
+      W = width;
+      H = height;
+      cx = width / 2;
+      cy = height * 0.42;
+      diag = Math.hypot(width, height);
+    }
+
+    function spawnBlue(p, bx, by) {
+      p.a = Math.random() * Math.PI * 2;
+      p.r = 70 + Math.random() * 150;
+      p.s = 0.8 + Math.random() * 1.6;
+      p.sp = 0.6 + Math.random() * 0.8;
+      p.col = Math.random() < 0.5 ? '#5fb4ff' : '#bfe3ff';
+    }
+
+    function spawnRed(p) {
+      p.a = Math.random() * Math.PI * 2;
+      p.r = 4 + Math.random() * 10;
+      p.v = 60 + Math.random() * 160;
+      p.s = 0.8 + Math.random() * 1.8;
+      p.col = Math.random() < 0.5 ? '#ff4a4a' : '#ffb0a0';
+    }
+
+    // Jagged lightning bolt between two points
+    function bolt(c, x1, y1, x2, y2, spread) {
+      const segs = 9;
+      c.beginPath();
+      c.moveTo(x1, y1);
+      for (let i = 1; i < segs; i++) {
+        const k = i / segs;
+        c.lineTo(x1 + (x2 - x1) * k + (Math.random() - 0.5) * spread,
+                 y1 + (y2 - y1) * k + (Math.random() - 0.5) * spread);
+      }
+      c.lineTo(x2, y2);
+      c.stroke();
+    }
+
+    // Wobbly ring with random crackle on its edge
+    function crackleRing(c, x, y, r, amount) {
+      const n = 48;
+      c.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const rr = r + (Math.random() - 0.5) * amount;
+        const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.stroke();
+    }
+
+    // Orb positions: apart at first, then spiralling into the center
+    function orbPositions(t) {
+      const k = ease.inCubic(prog(t, T_PULL, T_FUSE));
+      const d = W * 0.27 * (1 - k);
+      const th = k * Math.PI * 2.2;
+      return {
+        bx: cx - Math.cos(th) * d, by: cy - Math.sin(th) * d * 0.45,
+        rx: cx + Math.cos(th) * d, ry: cy + Math.sin(th) * d * 0.45,
+        k, d
+      };
+    }
+
+    return {
+      teaser: 'everything goes quiet…',
+      teaserAt: 0.5,
+      teaserEnd: 2.6,
+      flashAt: T_FUSE,
+      flashColor: '#e3c4ff',
+      textAt: 10.4,
+      autoCloseAt: 24,
+
+      init(width, height) {
+        layout(width, height);
+        stars = [];
+        for (let i = 0; i < 170; i++) {
+          stars.push({ x: Math.random(), y: Math.random(), s: 0.5 + Math.random() * 1.1, p: Math.random() * 6.28 });
+        }
+        blueParts = [];
+        for (let i = 0; i < 260; i++) { const p = {}; spawnBlue(p); p.r *= Math.random(); blueParts.push(p); }
+        redParts = [];
+        for (let i = 0; i < 220; i++) { const p = {}; spawnRed(p); p.r += Math.random() * 150; redParts.push(p); }
+        embers = [];
+        for (let i = 0; i < 160; i++) {
+          embers.push({ x: Math.random(), y: Math.random(), vy: 10 + Math.random() * 35, s: 0.8 + Math.random() * 2, p: Math.random() * 6.28 });
+        }
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        const o = orbPositions(t);
+
+        // Screen shake: builds while the orbs close in, kicks at fusion and launch
+        let shake = 0;
+        if (t > T_PULL && t < T_FUSE) shake = o.k * 7;
+        if (t >= T_FUSE && t < T_LAUNCH) shake = 9 * (1 - prog(t, T_FUSE, T_FUSE + 0.6)) + 2.5;
+        if (t >= T_LAUNCH) shake = 14 * (1 - prog(t, T_LAUNCH, T_VOID + 0.6));
+
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = t >= T_VOID ? 'rgba(10,0,18,0.35)' : 'rgba(0,0,0,0.33)';
+        c.fillRect(0, 0, width, height);
+
+        c.save();
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+        c.globalCompositeOperation = 'lighter';
+
+        if (t < T_LAUNCH + 0.5) {
+          // ---- Stars (they get wiped out by the blast) ----
+          const starVis = prog(t, 0.2, 1.4) * (1 - prog(t, T_LAUNCH, T_LAUNCH + 0.5));
+          c.fillStyle = '#e6e8ff';
+          for (const s of stars) {
+            c.globalAlpha = starVis * (0.3 + 0.25 * Math.sin(t * 2 + s.p));
+            c.fillRect(s.x * width, s.y * height, s.s, s.s);
+          }
+        }
+
+        if (t >= T_BLUE && t < T_FUSE) {
+          // ---- Blue orb: particles spiral inward ----
+          const vis = prog(t, T_BLUE, T_BLUE + 0.8);
+          for (const p of blueParts) {
+            p.r -= (40 + 160 / (p.r + 10) * 30) * p.sp * dt;
+            p.a += (2.5 + 60 / (p.r + 8)) * dt;
+            if (p.r < 4) spawnBlue(p);
+            c.globalAlpha = vis * Math.min(1, (220 - p.r) / 80) * 0.9;
+            c.fillStyle = p.col;
+            c.fillRect(o.bx + Math.cos(p.a) * p.r, o.by + Math.sin(p.a) * p.r, p.s, p.s);
+          }
+          c.globalAlpha = 1;
+          const pulse = 1 + Math.sin(t * 7) * 0.1;
+          glow(c, o.bx, o.by, 90 * vis * pulse, '60,140,255', 0.7);
+          glow(c, o.bx, o.by, 22 * vis * pulse, '220,240,255', 1);
+        }
+
+        if (t >= T_RED && t < T_FUSE) {
+          // ---- Red orb: particles burst outward ----
+          const vis = prog(t, T_RED, T_RED + 0.8);
+          for (const p of redParts) {
+            p.r += p.v * dt;
+            if (p.r > 170) spawnRed(p);
+            c.globalAlpha = vis * (1 - p.r / 170) * 0.95;
+            c.fillStyle = p.col;
+            c.fillRect(o.rx + Math.cos(p.a) * p.r, o.ry + Math.sin(p.a) * p.r, p.s, p.s);
+          }
+          c.globalAlpha = 1;
+          const pulse = 1 + Math.sin(t * 9 + 1) * 0.12;
+          glow(c, o.rx, o.ry, 90 * vis * pulse, '255,50,50', 0.7);
+          glow(c, o.rx, o.ry, 22 * vis * pulse, '255,230,220', 1);
+        }
+
+        if (t >= T_PULL && t < T_FUSE) {
+          // ---- Lightning between the orbs, more of it the closer they get ----
+          const bolts = 1 + Math.round(o.k * 3);
+          c.lineWidth = 1.4;
+          for (let i = 0; i < bolts; i++) {
+            if (Math.random() < 0.35 + o.k * 0.5) {
+              c.globalAlpha = 0.5 + Math.random() * 0.5;
+              c.strokeStyle = Math.random() < 0.5 ? '#d9b3ff' : '#ffffff';
+              bolt(c, o.bx, o.by, o.rx, o.ry, 30 + o.d * 0.25);
+            }
+          }
+          c.globalAlpha = 1;
+          // Purple light grows between them
+          glow(c, cx, cy, 40 + o.k * 160, '170,80,255', 0.15 + o.k * 0.45);
+        }
+
+        if (t >= T_FUSE && t < T_LAUNCH + 1.0) {
+          // ---- Purple sphere: forms, crackles, then blasts forward ----
+          const form = ease.outCubic(prog(t, T_FUSE, T_FUSE + 0.7));
+          const blast = ease.inCubic(prog(t, T_LAUNCH, T_LAUNCH + 0.9));
+          const r = (24 + form * 46) * (1 + Math.sin(t * 22) * 0.04) + blast * diag * 1.1;
+          const fade = 1 - prog(t, T_LAUNCH + 0.6, T_LAUNCH + 1.0);
+
+          glow(c, cx, cy, r * 2.6, '150,60,255', 0.55 * fade);
+
+          // Solid sphere: bright center, deep purple body, glowing rim
+          c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = fade;
+          const sg = c.createRadialGradient(cx, cy, 0, cx, cy, r);
+          sg.addColorStop(0, '#fbf2ff');
+          sg.addColorStop(0.25, '#c48bff');
+          sg.addColorStop(0.7, '#6a22c9');
+          sg.addColorStop(0.92, '#9b55ff');
+          sg.addColorStop(1, 'rgba(225,190,255,0.9)');
+          c.fillStyle = sg;
+          c.beginPath();
+          c.arc(cx, cy, r, 0, Math.PI * 2);
+          c.fill();
+          c.globalCompositeOperation = 'lighter';
+          glow(c, cx, cy, r * 0.5, '255,245,255', 0.7 * fade);
+
+          // Crackling edge rings
+          c.lineWidth = 2;
+          c.strokeStyle = '#e8ccff';
+          c.globalAlpha = 0.8 * fade;
+          crackleRing(c, cx, cy, r * 0.95, 6 + blast * 40);
+          c.globalAlpha = 0.45 * fade;
+          crackleRing(c, cx, cy, r * 1.25, 10 + blast * 60);
+
+          // Small lightning bursting out of the sphere before the launch
+          if (t < T_LAUNCH) {
+            c.lineWidth = 1.2;
+            for (let i = 0; i < 3; i++) {
+              const a = Math.random() * Math.PI * 2;
+              const len = r * (1.6 + Math.random() * 1.4);
+              c.globalAlpha = 0.6;
+              c.strokeStyle = '#f0e0ff';
+              bolt(c, cx, cy, cx + Math.cos(a) * len, cy + Math.sin(a) * len, 18);
+            }
+          }
+
+          // Solid purple wipe covering the whole screen at the peak of the blast
+          if (blast > 0.6) {
+            c.globalCompositeOperation = 'source-over';
+            c.globalAlpha = ((blast - 0.6) / 0.4) * fade;
+            c.fillStyle = '#b07cff';
+            c.fillRect(-20, -20, width + 40, height + 40);
+            c.globalCompositeOperation = 'lighter';
+          }
+          c.globalAlpha = 1;
+        }
+
+        if (t >= T_LAUNCH + 0.7) {
+          // ---- Aftermath: violet void, embers rising, fading shock rings ----
+          const vis = prog(t, T_LAUNCH + 0.7, T_VOID + 1.0);
+          glow(c, cx, cy, diag * 0.55, '120,40,200', 0.22 * vis);
+          for (const e of embers) {
+            e.y -= e.vy * dt / height;
+            if (e.y < -0.02) e.y = 1.02;
+            c.globalAlpha = vis * (0.4 + 0.4 * Math.sin(t * 4 + e.p));
+            c.fillStyle = e.p < 2 ? '#ffffff' : e.p < 4 ? '#c99cff' : '#8f5bff';
+            c.fillRect(e.x * width + Math.sin(t + e.p) * 6, e.y * height, e.s, e.s);
+          }
+          c.lineWidth = 1.5;
+          c.strokeStyle = '#c9a0ff';
+          for (let i = 0; i < 3; i++) {
+            const k = ((t - T_LAUNCH) * 0.35 + i / 3) % 1;
+            c.globalAlpha = (1 - k) * 0.35 * vis;
+            c.beginPath();
+            c.arc(cx, cy, k * diag * 0.6, 0, Math.PI * 2);
+            c.stroke();
+          }
+          c.globalAlpha = 1;
+          // Faint purple core that remains
+          const breathe = 1 + Math.sin(t * 2) * 0.1;
+          glow(c, cx, cy, 60 * breathe, '200,140,255', 0.5 * vis);
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
       }
     };
   };

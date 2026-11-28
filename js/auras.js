@@ -11,7 +11,8 @@ const TIERS = {
   mythic:    { label: 'Mythic',    color: '#ff5a7a' },
   secret:    { label: 'Elusive',    color: '#fff27a' },
   divine:    { label: 'Exotic',    color: '#7ff5ff' },
-  cosmic:    { label: 'Exceptional',    color: '#ff8cf0' }
+  cosmic:    { label: 'Exceptional',    color: '#ff8cf0' },
+  transcendent: { label: 'Transcendent', color: '#b26bff' }
 };
 
 const AURAS = [
@@ -40,7 +41,10 @@ const AURAS = [
   { id: 'nebulacrown', name: 'Nebula',      chance: 4096,  tier: 'divine' },
   { id: 'oblivion',    name: 'Comet',          chance: 6000,  tier: 'cosmic' },
   { id: 'genesis',     name: 'Aurora',           chance: 10000, tier: 'cosmic' },
-  { id: 'singularity', name: 'Galaxy',       chance: 16384, tier: 'cosmic' }
+  { id: 'singularity', name: 'Galaxy',       chance: 16384, tier: 'cosmic' },
+
+  // Added in update 3
+  { id: 'hollowpurple', name: 'Hollow Purple', chance: 1000000, tier: 'transcendent' }
 ];
 
 // Auras at or above this chance (1 in N) can have a full-screen cutscene.

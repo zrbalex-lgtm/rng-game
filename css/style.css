@@ -298,6 +298,7 @@ body {
 .cs-name {
   font-size: clamp(40px, 12vw, 76px);
   font-weight: 900;
+  line-height: 1.05;
   color: #fff;
   text-transform: uppercase;
   letter-spacing: 0.45em;
