@@ -244,6 +244,7 @@ body {
 .dev-body { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
 .dev-label { font-size: 13px; color: var(--muted); }
 .dev-row { display: flex; gap: 8px; }
+.dev-row > .btn.secondary { flex: 1; }
 .dev-row select {
   flex: 1;
   min-width: 0;

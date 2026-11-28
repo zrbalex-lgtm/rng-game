@@ -371,6 +371,9 @@
       if (act === 'force') {
         closeModal(el.devModal);
         startRoll(getAura(el.devSelect.value));
+      } else if (act === 'force-id') {
+        closeModal(el.devModal);
+        startRoll(getAura(btn.dataset.id));
       } else if (act === 'rarest') {
         closeModal(el.devModal);
         startRoll(RNG.rarest);
