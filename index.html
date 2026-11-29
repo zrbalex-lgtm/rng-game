@@ -75,6 +75,15 @@
           <select id="dev-aura"></select>
           <button class="btn small primary" data-dev="force">Roll it</button>
         </div>
+        <div id="pity-box" class="pity-box">
+          <div class="dev-label">Pity counters (test panel only, hidden from players)</div>
+          <div id="pity-list" class="pity-list"></div>
+          <div id="pity-last" class="pity-last"></div>
+          <div class="dev-row">
+            <select id="pity-tier"></select>
+            <button class="btn small primary" data-dev="pity-fill">Fill counter</button>
+          </div>
+        </div>
         <button class="btn secondary" data-dev="rarest">Test Hollow Purple (cutscene + achievement)</button>
         <div class="dev-row">
           <button class="btn secondary" data-dev="force-id" data-id="oblivion">Comet</button>
@@ -123,10 +132,11 @@
     </div>
   </div>
 
-  <!-- Load order matters: data -> storage -> rng -> game core -> cutscenes -> ui -->
+  <!-- Load order matters: data -> storage -> rng -> pity -> game core -> cutscenes -> ui -->
   <script src="js/auras.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/rng.js"></script>
+  <script src="js/pity.js"></script>
   <script src="js/game.js"></script>
   <script src="js/cutscenes.js"></script>
   <script src="js/ui.js"></script>

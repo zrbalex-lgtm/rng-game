@@ -36,6 +36,7 @@ const Game = (() => {
     data.rolls++;
     const prev = data.inventory[aura.id] || 0;
     data.inventory[aura.id] = prev + 1;
+    if (typeof Pity !== 'undefined') Pity.update(data, aura);
 
     const isRarest = aura.id === RNG.rarest.id;
     let firstRarest = false;
@@ -53,6 +54,13 @@ const Game = (() => {
     return { aura, isNew: prev === 0, count: prev + 1, isRarest, firstRarest };
   }
 
+  // Normal roll for the active account (with the hidden pity guarantee if present).
+  function nextAura() {
+    const base = RNG.roll();
+    if (typeof Pity === 'undefined') return { aura: base, pity: null };
+    return Pity.apply(base, data);
+  }
+
   function persist() {
     if (slot >= 0) Storage.save(slot, data);
   }
@@ -66,11 +74,12 @@ const Game = (() => {
     data.inventory = {};
     data.achievements = {};
     data.best = null;
+    data.pity = {};
     persist();
   }
 
   return {
-    start, stop, record, persist, ownedCount, reset,
+    start, stop, record, persist, nextAura, ownedCount, reset,
     get data() { return data; },
     get slot() { return slot; }
   };

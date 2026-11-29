@@ -23,6 +23,10 @@
     invProgress: $('#inv-progress'),
     devModal: $('#modal-dev'),
     devSelect: $('#dev-aura'),
+    pityBox: $('#pity-box'),
+    pityList: $('#pity-list'),
+    pityLast: $('#pity-last'),
+    pityTier: $('#pity-tier'),
     toastWrap: $('#toast-wrap'),
     ach: $('#achievement'),
     achTitle: $('#ach-title'),
@@ -33,6 +37,7 @@
   };
 
   let rolling = false;
+  let lastPity = null; // last guarantee that fired (shown only in the test panel)
 
   // ---------- Screens ----------
 
@@ -173,7 +178,12 @@
     el.btnRoll.disabled = true;
 
     // Every roll spins the same way; very rare auras get a cutscene afterwards instead.
-    const result = forced || RNG.roll();
+    let result = forced;
+    if (!result) {
+      const next = Game.nextAura();
+      result = next.aura;
+      if (next.pity) lastPity = { tier: next.pity, aura: result.name, roll: Game.data.rolls + 1 };
+    }
     const steps = 14;
     let step = 0;
     let delay = 45;
@@ -202,6 +212,7 @@
     const res = Game.record(aura);
     updateHud();
 
+    if (el.devModal.classList.contains('open')) renderPity();
     if (res.isNew) toast(`New aura discovered: ${aura.name}`, TIERS[aura.tier].color);
     if (Game.data.rolls === AUTO_UNLOCK_ROLLS) toast('Auto Roll unlocked!', '#4fd1ff');
     if (res.isRarest) setTimeout(() => showAchievement(aura, res.firstRarest), 450);
@@ -351,10 +362,52 @@
 
   // ---------- Test panel (temporary) ----------
 
+  // ---------- Pity counters view (test panel only) ----------
+
+  function renderPity() {
+    if (!DEV_MODE || typeof Pity === 'undefined' || !Game.data) {
+      if (el.pityBox) el.pityBox.style.display = 'none';
+      return;
+    }
+    const c = Pity.counters(Game.data);
+    el.pityList.innerHTML = '';
+    for (const r of Pity.RULES) {
+      const row = document.createElement('div');
+      row.className = 'pity-row';
+      row.style.setProperty('--c', TIERS[r.tier].color);
+      const name = document.createElement('span');
+      name.className = 'pity-name';
+      name.textContent = TIERS[r.tier].label + '+';
+      const count = document.createElement('span');
+      count.className = 'pity-count';
+      count.textContent = `${c[r.tier].toLocaleString('en-US')} / ${r.at.toLocaleString('en-US')}`;
+      const bar = document.createElement('div');
+      bar.className = 'pity-bar';
+      const fill = document.createElement('div');
+      fill.style.width = `${Math.min(100, c[r.tier] / r.at * 100)}%`;
+      bar.appendChild(fill);
+      row.append(name, count, bar);
+      el.pityList.appendChild(row);
+    }
+    el.pityLast.textContent = Pity.enabled
+      ? (lastPity
+        ? `Last guarantee: ${TIERS[lastPity.tier].label}+ → ${lastPity.aura} (roll #${lastPity.roll.toLocaleString('en-US')})`
+        : 'No guarantee triggered this session')
+      : 'Pity is turned OFF (PITY_ENABLED = false)';
+  }
+
   function setupDev() {
     if (!DEV_MODE) {
       el.btnDev.style.display = 'none';
       return;
+    }
+    if (typeof Pity !== 'undefined') {
+      Pity.RULES.forEach(r => {
+        const o = document.createElement('option');
+        o.value = r.tier;
+        o.textContent = `${TIERS[r.tier].label}+ (${r.at.toLocaleString('en-US')})`;
+        el.pityTier.appendChild(o);
+      });
     }
     RNG.byRarity.forEach(a => {
       const o = document.createElement('option');
@@ -371,6 +424,13 @@
       if (act === 'force') {
         closeModal(el.devModal);
         startRoll(getAura(el.devSelect.value));
+      } else if (act === 'pity-fill') {
+        // Sets the counter to one below its limit, so the next normal roll triggers it
+        const r = Pity.RULES.find(x => x.tier === el.pityTier.value);
+        Pity.counters(Game.data)[r.tier] = r.at - 1;
+        Game.persist();
+        renderPity();
+        toast(`Next roll guarantees ${TIERS[r.tier].label}+`);
       } else if (act === 'force-id') {
         closeModal(el.devModal);
         startRoll(getAura(btn.dataset.id));
@@ -386,13 +446,16 @@
         let gotRarest = false;
         const before = Game.data.rolls;
         for (let i = 0; i < 100; i++) {
-          const r = Game.record(RNG.roll(), { save: false });
+          const next = Game.nextAura();
+          if (next.pity) lastPity = { tier: next.pity, aura: next.aura.name, roll: Game.data.rolls + 1 };
+          const r = Game.record(next.aura, { save: false });
           if (r.isNew) fresh++;
           if (r.isRarest) gotRarest = true;
           if (!best || r.aura.chance > best.chance) best = r.aura;
         }
         Game.persist();
         updateHud();
+        renderPity();
         closeModal(el.devModal);
         toast(`100 rolls: ${fresh} new, best ${best.name}`, TIERS[best.tier].color);
         if (before < AUTO_UNLOCK_ROLLS && Game.data.rolls >= AUTO_UNLOCK_ROLLS) toast('Auto Roll unlocked!', '#4fd1ff');
@@ -425,7 +488,7 @@
   el.btnRoll.addEventListener('click', () => startRoll());
   el.btnAuto.addEventListener('click', () => setAuto(!auto));
   el.btnInv.addEventListener('click', () => { renderInventory(); openModal(el.invModal); });
-  el.btnDev.addEventListener('click', () => openModal(el.devModal));
+  el.btnDev.addEventListener('click', () => { renderPity(); openModal(el.devModal); });
   el.btnSwitch.addEventListener('click', () => {
     if (rolling) return;
     setAuto(false);
