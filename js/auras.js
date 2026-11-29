@@ -45,6 +45,7 @@ const AURAS = [
   { id: 'singularity', name: 'Galaxy',       chance: 16384, tier: 'cosmic' },
 
   // Added in update 3
+  { id: 'bounded',      name: 'Bounded',       chance: 100000,  tier: 'phenomenal' },
   { id: 'virtual',      name: 'Virtual',       chance: 240000,  tier: 'phenomenal' },
   { id: 'hollowpurple', name: 'Hollow Purple', chance: 1000000, tier: 'transcendent' }
 ];

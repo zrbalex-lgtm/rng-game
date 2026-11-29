@@ -1105,6 +1105,221 @@ const Cutscene = (() => {
   };
 
   // =====================================================================
+  // Scene: Bounded (1 in 100,000)
+  // A wild orb of energy throws sparks everywhere -> three seal rings slam
+  // in around it and the sparks start bouncing off the boundary -> chains
+  // shoot in from the corners -> the energy struggles -> the seal locks
+  // with a flash and a hexagon barrier holds it calmly inside.
+  // =====================================================================
+  SCENES.bounded = () => {
+    const T_ORB = 0.5;
+    const T_RINGS = [2.0, 2.6, 3.2];   // each seal ring slams in
+    const T_CHAINS = 3.7;               // chains shoot in (staggered)
+    const T_STRUGGLE = 5.2;             // energy pushes against the seals
+    const T_LOCK = 6.5;                 // flash, barrier locks
+    const KICKS = [2.0, 2.6, 3.2, 3.9, 4.1, 4.3, 4.5, 6.5];
+    let sparks = [];
+    let W, H, cx, cy, R;
+
+    function layout(width, height) {
+      W = width;
+      H = height;
+      cx = width / 2;
+      cy = height * 0.42;
+      R = Math.min(width, height) * 0.12;
+    }
+
+    function spawn(p) {
+      const a = Math.random() * Math.PI * 2;
+      const v = 90 + Math.random() * 200;
+      p.x = Math.cos(a) * 4;
+      p.y = Math.sin(a) * 4;
+      p.vx = Math.cos(a) * v;
+      p.vy = Math.sin(a) * v;
+      p.s = 1 + Math.random() * 1.6;
+    }
+
+    // Seal ring: circle, rotating tick marks and dashed rune blocks
+    function sealRing(c, r, rot, ticks, alpha, lw) {
+      c.globalAlpha = alpha;
+      c.strokeStyle = '#bfeaff';
+      c.lineWidth = lw;
+      c.beginPath();
+      c.arc(cx, cy, r, 0, Math.PI * 2);
+      c.stroke();
+      c.beginPath();
+      for (let i = 0; i < ticks; i++) {
+        const a = i / ticks * Math.PI * 2 + rot;
+        const inner = r - (i % 4 === 0 ? 10 : 5);
+        c.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+        c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      }
+      c.stroke();
+      c.setLineDash([6, 10]);
+      c.lineWidth = lw * 2.5;
+      c.lineDashOffset = -rot * r;
+      c.beginPath();
+      c.arc(cx, cy, r + 8, 0, Math.PI * 2);
+      c.stroke();
+      c.setLineDash([]);
+    }
+
+    // Chain of links from (x1,y1) toward (x2,y2), drawn up to fraction k
+    function chain(c, x1, y1, x2, y2, k, alpha) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      const ang = Math.atan2(dy, dx);
+      const step = 13;
+      const n = Math.floor(len * k / step);
+      c.globalAlpha = alpha;
+      c.strokeStyle = '#d6f2ff';
+      c.lineWidth = 2;
+      for (let i = 0; i < n; i++) {
+        const d = i * step;
+        const x = x1 + Math.cos(ang) * d, y = y1 + Math.sin(ang) * d;
+        c.beginPath();
+        // Links alternate between face-on and side-on
+        c.ellipse(x, y, 8, i % 2 ? 2 : 4.5, ang, 0, Math.PI * 2);
+        c.stroke();
+      }
+      return n > 0 ? [x1 + Math.cos(ang) * n * step, y1 + Math.sin(ang) * n * step] : null;
+    }
+
+    return {
+      teaser: 'something is trying to break free…',
+      teaserAt: 0.3,
+      teaserEnd: 2.2,
+      flashAt: T_LOCK,
+      flashColor: '#ffe2c8',
+      textAt: 7.7,
+      autoCloseAt: 22,
+
+      init(width, height) {
+        layout(width, height);
+        sparks = [];
+        for (let i = 0; i < 150; i++) { const p = {}; spawn(p); sparks.push(p); }
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        // Shake: short kicks on each impact, constant rumble while struggling
+        let shake = 0;
+        for (const k of KICKS) {
+          const d = t - k;
+          if (d >= 0 && d < 0.35) shake = Math.max(shake, (k === T_LOCK ? 14 : 7) * (1 - d / 0.35));
+        }
+        if (t > T_STRUGGLE && t < T_LOCK) shake = Math.max(shake, 3 + prog(t, T_STRUGGLE, T_LOCK) * 6);
+
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = 'rgba(0,0,0,0.35)';
+        c.fillRect(0, 0, width, height);
+        c.save();
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+        c.globalCompositeOperation = 'lighter';
+
+        const locked = t >= T_LOCK;
+        const struggle = prog(t, T_STRUGGLE, T_LOCK) * (locked ? 0 : 1);
+        const push = struggle * (0.5 + 0.5 * Math.sin(t * 22));
+
+        // Boundary radius for sparks: none before the first ring
+        const bounded = t >= T_RINGS[0];
+        const bR = locked ? R * 1.9 : R * 1.2 * (1 + push * 0.08);
+
+        // ---- Sparks: fly away at first, then bounce off the boundary ----
+        const orbVis = prog(t, T_ORB, T_ORB + 0.8);
+        if (orbVis > 0) {
+          c.fillStyle = '#ffc890';
+          for (const p of sparks) {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            const d = Math.hypot(p.x, p.y);
+            if (bounded) {
+              if (d > bR) {
+                // Reflect off the circular wall
+                const nx = p.x / d, ny = p.y / d;
+                const dot = p.vx * nx + p.vy * ny;
+                p.vx -= 2 * dot * nx;
+                p.vy -= 2 * dot * ny;
+                p.x = nx * bR * 0.99;
+                p.y = ny * bR * 0.99;
+              }
+            } else if (d > Math.max(width, height)) {
+              spawn(p);
+            }
+            c.globalAlpha = orbVis * 0.9;
+            c.fillRect(cx + p.x, cy + p.y, p.s, p.s);
+          }
+        }
+
+        // ---- Energy orb ----
+        if (orbVis > 0) {
+          const flicker = 1 + Math.sin(t * 13) * 0.08 + Math.random() * 0.06 * (locked ? 0 : 1);
+          const size = R * (0.55 + push * 0.35) * flicker * (locked ? 0.85 : 1);
+          glow(c, cx, cy, size * 4, locked ? '255,170,110' : '255,120,50', 0.55 * orbVis);
+          glow(c, cx, cy, size * 1.4, '255,220,180', 0.9 * orbVis);
+          glow(c, cx, cy, size * 0.5, '255,255,255', orbVis);
+        }
+
+        // ---- Seal rings slam in ----
+        const radii = [R * 1.25, R * 1.6, R * 1.95];
+        const dirs = [1, -1, 1];
+        T_RINGS.forEach((tr, i) => {
+          const k = prog(t, tr, tr + 0.35);
+          if (k <= 0) return;
+          const slam = 1 + (1 - ease.outCubic(k)) * 1.6;        // shrinks from big to its place
+          const wobble = 1 + push * 0.07 * Math.sin(t * 25 + i);
+          const r = radii[i] * slam * wobble;
+          const rot = dirs[i] * t * (locked ? 0.25 : 0.6 + i * 0.2);
+          sealRing(c, r, rot, 24 + i * 12, 0.85 * k, 1.6);
+          if (k < 1) glow(c, cx, cy, r * 1.1, '150,220,255', 0.25 * (1 - k));
+        });
+
+        // ---- Chains from the corners to the outer ring ----
+        const corners = [[0, 0], [width, 0], [0, height], [width, height]];
+        corners.forEach(([x, y], i) => {
+          const k = ease.outCubic(prog(t, T_CHAINS + i * 0.2, T_CHAINS + i * 0.2 + 0.45));
+          if (k <= 0) return;
+          const ang = Math.atan2(y - cy, x - cx);
+          const ex = cx + Math.cos(ang) * (radii[2] + 10);
+          const ey = cy + Math.sin(ang) * (radii[2] + 10);
+          // Chains tremble while the energy struggles
+          const tremble = push * 4;
+          // Lower chains fade a bit when the title appears so the name stays readable
+          const chainAlpha = 0.85 - (i >= 2 ? prog(t, 7.2, 8.0) * 0.5 : 0);
+          const tip = chain(c, x, y, ex + (Math.random() - 0.5) * tremble, ey + (Math.random() - 0.5) * tremble, k, chainAlpha);
+          if (tip && k >= 1) glow(c, ex, ey, 16, '200,240,255', 0.8);
+        });
+
+        // ---- Lock: hexagon barrier ----
+        if (locked) {
+          const k = ease.outCubic(prog(t, T_LOCK, T_LOCK + 0.8));
+          const hr = R * 2.6 * (1.3 - k * 0.3);
+          const rot = (t - T_LOCK) * 0.15;
+          c.beginPath();
+          for (let i = 0; i <= 6; i++) {
+            const a = i / 6 * Math.PI * 2 + rot;
+            const px = cx + Math.cos(a) * hr, py = cy + Math.sin(a) * hr;
+            if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+          }
+          c.globalAlpha = 0.08 * k;
+          c.fillStyle = '#9fe0ff';
+          c.fill();
+          c.globalAlpha = 0.9 * k;
+          c.strokeStyle = '#e0f6ff';
+          c.lineWidth = 2.5;
+          c.stroke();
+          glow(c, cx, cy, hr * 1.3, '120,210,255', 0.18 * k);
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+      }
+    };
+  };
+
+  // =====================================================================
   // Scene: Virtual (1 in 240,000)
   // Terminal text types out -> digital rain fills the screen -> the image
   // glitches harder and harder -> flash -> a neon wireframe world: a grid
