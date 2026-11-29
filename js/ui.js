@@ -548,15 +548,6 @@
         Game.persist();
         renderPity();
         toast(`Next roll guarantees ${TIERS[r.tier].label}+`);
-      } else if (act === 'force-id') {
-        closeModal(el.devModal);
-        startRoll(getAura(btn.dataset.id));
-      } else if (act === 'rarest') {
-        closeModal(el.devModal);
-        startRoll(RNG.rarest);
-      } else if (act === 'new') {
-        const a = RNG.byRarity[Math.floor(Math.random() * RNG.byRarity.length)];
-        toast(`New aura discovered: ${a.name}`, TIERS[a.tier].color);
       } else if (act === 'bulk') {
         let fresh = 0;
         let best = null;

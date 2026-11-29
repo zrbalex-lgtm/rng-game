@@ -148,6 +148,7 @@
   }
 
   function hideLoot() {
+    pendingCrate = null;
     el.loot.classList.remove('show');
     el.loot.setAttribute('aria-hidden', 'true');
     chest = null;
@@ -174,19 +175,36 @@
     el.collect.style.display = '';
     renderRewards();
     updateBadge();
+    // Tapping the box here opens the crate straight away
+    el.box.classList.remove('open');
+    el.hint.textContent = `Tap the box to open your ${crate.name}!`;
+    pendingCrate = { type: res.crate, free: false };
   }
 
+  // Shows a closed crate; one tap on it opens it
+  let pendingCrate = null;   // { type, free }
+
   function openCrate(type, free) {
-    const loot = Rewards.openCrate(Game.data, type, free);
-    if (!loot) return;
-    Game.persist();
+    const d = Rewards.state(Game.data);
+    if (!free && !(d.crates[type] > 0)) return;
     const crate = CRATES[type];
-    showLoot(crate.name, tierColor(crate.tier), tierLabel(crate.tier));
-    el.box.classList.add('pop');
-    setTimeout(() => {
-      el.box.classList.add('open');
-      listLoot(loot);
-    }, 450);
+    showLoot(crate.name, tierColor(crate.tier), crate.name);
+    el.hint.textContent = 'Tap to open!';
+    pendingCrate = { type, free };
+  }
+
+  function tapCrate() {
+    const { type, free } = pendingCrate;
+    pendingCrate = null;
+    const loot = Rewards.openCrate(Game.data, type, free);
+    if (!loot) return hideLoot();
+    Game.persist();
+    el.hint.textContent = '';
+    el.box.classList.add('pop', 'open');
+    el.loot.classList.remove('flash');
+    void el.loot.offsetWidth;
+    el.loot.classList.add('flash');
+    listLoot(loot);
   }
 
   // real = uses a chest from the account; otherwise a test chest starting at startTier
@@ -222,6 +240,12 @@
   }
 
   function tapBox() {
+    if (pendingCrate) {
+      el.list.innerHTML = '';
+      el.title.textContent = CRATES[pendingCrate.type].name;
+      el.tier.textContent = CRATES[pendingCrate.type].name;
+      return tapCrate();
+    }
     if (!chest || el.box.classList.contains('open')) return;
     const { run, real } = chest;
     if (run.taps < CHEST_TAPS) {

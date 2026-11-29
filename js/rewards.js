@@ -35,53 +35,53 @@ const COINS_PER_ROLL = (() => {
 // pool:      [potionId, weight] for the picks
 // extras:    [potionId, chance] bonus potions rolled on their own
 
+// Weak potions make up the bulk of every drop (tens, hundreds for Unstable);
+// the strong ones come from the extras.
+const WEAK = [['luck1', 5], ['luck2', 3], ['speed1', 4], ['speed2', 2]];
+const MID = [['luck2', 4], ['luck3', 3], ['speed2', 3], ['speed3', 2], ['luck1', 2], ['speed1', 2]];
+const HIGH = [['luck3', 4], ['luck4', 2], ['speed3', 3], ['luck2', 3], ['speed2', 2]];
+
 const CRATES = {
   epic: {
-    name: 'Epic Crate', tier: 'epic', coinRolls: 1000, count: [3, 5],
-    pool: [['luck1', 4], ['luck2', 3], ['speed1', 3], ['speed2', 2]],
-    extras: [['luck3', 0.15]]
+    name: 'Epic Crate', tier: 'epic', coinRolls: 1000, count: [8, 14], pool: WEAK,
+    extras: [['luck3', 0.4], ['luck4', 0.08]]
   },
   legendary: {
-    name: 'Legendary Crate', tier: 'legendary', coinRolls: 4000, count: [6, 9],
-    pool: [['luck2', 4], ['luck3', 3], ['speed2', 3], ['speed3', 2]],
-    extras: [['luck4', 0.3], ['godly', 0.1]]
+    name: 'Legendary Crate', tier: 'legendary', coinRolls: 4000, count: [22, 35], pool: MID,
+    extras: [['luck4', 1], ['luck4', 0.5], ['godly', 0.4]]
   },
   mythic: {
-    name: 'Mythic Crate', tier: 'mythic', coinRolls: 15000, count: [10, 14],
-    pool: [['luck3', 4], ['luck4', 2], ['speed3', 3], ['speed2', 2]],
-    extras: [['godly', 1], ['fortune', 0.15], ['miracle', 0.03]]
+    name: 'Mythic Crate', tier: 'mythic', coinRolls: 15000, count: [50, 75], pool: HIGH,
+    extras: [['godly', 1], ['godly', 0.6], ['fortune', 0.35], ['miracle', 0.06]]
   }
 };
 
 const CHEST_ORDER = ['uncommon', 'rare', 'epic', 'legendary', 'mythic', 'unstable'];
-// Chance to go up one step from each tier (uncommon->rare, rare->epic, ...)
-const CHEST_UPGRADE = [0.6, 0.4, 0.25, 0.15, 0.08];
+// Chance to go up one step from each tier (uncommon->rare, rare->epic, ...).
+// Mythic -> Unstable is 1.6%: about 1 Unstable chest in ~7,000 chests.
+const CHEST_UPGRADE = [0.6, 0.4, 0.25, 0.15, 0.016];
 const CHEST_TAPS = 5;
 
 const CHESTS = {
-  uncommon: {
-    coinRolls: 100, count: [1, 2],
-    pool: [['luck1', 3], ['speed1', 2]], extras: []
-  },
-  rare: {
-    coinRolls: 250, count: [2, 3],
-    pool: [['luck1', 3], ['luck2', 2], ['speed1', 2], ['speed2', 1]], extras: []
-  },
-  epic: {
-    coinRolls: 600, count: [3, 5],
-    pool: [['luck2', 3], ['luck3', 1], ['speed2', 2], ['speed1', 1]], extras: [['luck4', 0.1]]
-  },
+  uncommon: { coinRolls: 100, count: [3, 5], pool: WEAK, extras: [] },
+  rare: { coinRolls: 250, count: [6, 10], pool: WEAK, extras: [['luck3', 0.2]] },
+  epic: { coinRolls: 600, count: [12, 18], pool: MID, extras: [['luck4', 0.25], ['godly', 0.05]] },
   legendary: {
-    coinRolls: 1500, count: [5, 7],
-    pool: [['luck2', 2], ['luck3', 3], ['speed2', 2], ['speed3', 2]], extras: [['luck4', 0.35], ['godly', 0.15]]
+    coinRolls: 1500, count: [25, 40], pool: MID,
+    extras: [['luck4', 1], ['godly', 0.4], ['fortune', 0.05]]
   },
   mythic: {
-    coinRolls: 4000, count: [7, 10],
-    pool: [['luck3', 3], ['luck4', 2], ['speed3', 3]], extras: [['godly', 0.5], ['fortune', 0.08]]
+    coinRolls: 5000, count: [60, 90], pool: HIGH,
+    extras: [['godly', 1], ['godly', 1], ['godly', 0.5], ['fortune', 0.4], ['miracle', 0.08]]
   },
   unstable: {
-    coinRolls: 20000, count: [12, 16],
-    pool: [['luck3', 2], ['luck4', 3], ['speed3', 3]], extras: [['godly', 1], ['godly', 0.5], ['fortune', 0.5], ['miracle', 0.15]]
+    // The rarest drop in the game: hundreds of potions, a pile of Godly, almost always a Fortune Drop
+    coinRolls: 60000, count: [220, 320], pool: HIGH,
+    extras: [
+      ['godly', 1], ['godly', 1], ['godly', 1], ['godly', 1], ['godly', 1], ['godly', 0.5], ['godly', 0.5],
+      ['fortune', 0.92], ['fortune', 0.5], ['fortune', 0.2],
+      ['miracle', 0.3], ['miracle', 0.05]
+    ]
   }
 };
 

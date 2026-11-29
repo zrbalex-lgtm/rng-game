@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d17">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Aura RNG</title>
-  <link rel="stylesheet" href="css/style.css?v=15">
+  <link rel="stylesheet" href="css/style.css?v=16">
 </head>
 <body>
 
@@ -121,69 +121,44 @@
           <select id="dev-aura"></select>
           <button class="btn small primary" data-dev="force">Roll it</button>
         </div>
+
         <div class="dev-label">Rewards</div>
         <div class="dev-row wrap">
-          <button class="btn secondary" data-dev="rw-reset" data-period="daily">Reset daily</button>
-          <button class="btn secondary" data-dev="rw-reset" data-period="weekly">Reset weekly</button>
-          <button class="btn secondary" data-dev="rw-reset" data-period="monthly">Reset monthly</button>
-        </div>
-        <div class="dev-row">
-          <button class="btn secondary" data-dev="rw-crate">Open random crate</button>
-          <button class="btn secondary" data-dev="rw-givechest">Give chest</button>
+          <button class="btn small secondary" data-dev="rw-reset" data-period="daily">Reset daily</button>
+          <button class="btn small secondary" data-dev="rw-reset" data-period="weekly">Reset weekly</button>
+          <button class="btn small secondary" data-dev="rw-reset" data-period="monthly">Reset monthly</button>
+          <button class="btn small secondary" data-dev="rw-crate">Random crate</button>
+          <button class="btn small secondary" data-dev="rw-givechest">Give chest</button>
+          <button class="btn small secondary" data-dev="rw-coins">+10,000 coins</button>
         </div>
         <div class="dev-row">
           <select id="dev-chest"></select>
           <button class="btn small primary" data-dev="rw-chest">Try chest</button>
         </div>
-        <button class="btn secondary" data-dev="rw-coins">Give 10,000 coins</button>
-        <label class="dev-label" for="dev-potion">Give potions</label>
+
+        <label class="dev-label" for="dev-potion">Potions</label>
         <div class="dev-row">
           <select id="dev-potion"></select>
           <button class="btn small primary" data-dev="potion-give">Give 1</button>
         </div>
-        <button class="btn secondary" data-dev="potion-all">Give 5 of every potion</button>
+        <button class="btn small secondary" data-dev="potion-all">Give 5 of every potion</button>
+
         <div id="pity-box" class="pity-box">
-          <div class="dev-label">Pity counters (test panel only, hidden from players)</div>
+          <div class="dev-label">Pity counters (hidden from players)</div>
           <div id="pity-list" class="pity-list"></div>
           <div id="pity-last" class="pity-last"></div>
           <div class="dev-row">
             <select id="pity-tier"></select>
-            <button class="btn small primary" data-dev="pity-fill">Fill counter</button>
+            <button class="btn small primary" data-dev="pity-fill">Fill</button>
           </div>
         </div>
-        <button class="btn secondary" data-dev="rarest">Test rarest aura (cutscene + achievement)</button>
+
+        <div class="dev-label">Account</div>
         <div class="dev-row wrap">
-          <button class="btn secondary" data-dev="force-id" data-id="hollowpurple">Hollow Purple</button>
-          <button class="btn secondary" data-dev="force-id" data-id="bigbang">Big Bang</button>
-          <button class="btn secondary" data-dev="force-id" data-id="multiverse">Multiverse</button>
-          <button class="btn secondary" data-dev="force-id" data-id="infinity">Infinity</button>
+          <button class="btn small secondary" data-dev="bulk">Roll ×100</button>
+          <button class="btn small secondary" data-dev="unlock">Unlock all auras</button>
+          <button class="btn small danger" data-dev="reset">Reset account</button>
         </div>
-        <div class="dev-row wrap">
-          <button class="btn secondary" data-dev="force-id" data-id="oblivion">Comet</button>
-          <button class="btn secondary" data-dev="force-id" data-id="genesis">Aurora</button>
-          <button class="btn secondary" data-dev="force-id" data-id="singularity">Galaxy</button>
-          <button class="btn secondary" data-dev="force-id" data-id="nuclear">Nuclear</button>
-          <button class="btn secondary" data-dev="force-id" data-id="supernova">Supernova</button>
-          <button class="btn secondary" data-dev="force-id" data-id="bounded">Bounded</button>
-          <button class="btn secondary" data-dev="force-id" data-id="phoenix">Phoenix</button>
-          <button class="btn secondary" data-dev="force-id" data-id="virtual">Virtual</button>
-          <button class="btn secondary" data-dev="force-id" data-id="leviathan">Leviathan</button>
-        </div>
-        <div class="dev-row wrap">
-          <button class="btn secondary" data-dev="force-id" data-id="eclipse">Eclipse</button>
-          <button class="btn secondary" data-dev="force-id" data-id="abyssal">Deep Sea</button>
-          <button class="btn secondary" data-dev="force-id" data-id="seraphim">Halo</button>
-          <button class="btn secondary" data-dev="force-id" data-id="chronos">Hourglass</button>
-          <button class="btn secondary" data-dev="force-id" data-id="nebulacrown">Nebula</button>
-          <button class="btn secondary" data-dev="force-id" data-id="thunderstorm">Thunderstorm</button>
-          <button class="btn secondary" data-dev="force-id" data-id="sakura">Sakura</button>
-          <button class="btn secondary" data-dev="force-id" data-id="volcano">Volcano</button>
-          <button class="btn secondary" data-dev="force-id" data-id="blackhole">Black Hole</button>
-        </div>
-        <button class="btn secondary" data-dev="new">Test "new aura" toast</button>
-        <button class="btn secondary" data-dev="bulk">Instant roll ×100 (unlocks Auto)</button>
-        <button class="btn secondary" data-dev="unlock">Unlock all auras</button>
-        <button class="btn danger" data-dev="reset">Reset this account</button>
       </div>
     </div>
   </div>
@@ -217,15 +192,15 @@
 
   <!-- ?v=N forces browsers to load fresh files after an update: bump N on every release. -->
   <!-- Load order matters: data -> storage -> rng -> pity -> potions -> rewards -> game core -> cutscenes -> ui -> rewards ui -->
-  <script src="js/auras.js?v=15"></script>
-  <script src="js/storage.js?v=15"></script>
-  <script src="js/rng.js?v=15"></script>
-  <script src="js/pity.js?v=15"></script>
-  <script src="js/potions.js?v=15"></script>
-  <script src="js/rewards.js?v=15"></script>
-  <script src="js/game.js?v=15"></script>
-  <script src="js/cutscenes.js?v=15"></script>
-  <script src="js/ui.js?v=15"></script>
-  <script src="js/rewards-ui.js?v=15"></script>
+  <script src="js/auras.js?v=16"></script>
+  <script src="js/storage.js?v=16"></script>
+  <script src="js/rng.js?v=16"></script>
+  <script src="js/pity.js?v=16"></script>
+  <script src="js/potions.js?v=16"></script>
+  <script src="js/rewards.js?v=16"></script>
+  <script src="js/game.js?v=16"></script>
+  <script src="js/cutscenes.js?v=16"></script>
+  <script src="js/ui.js?v=16"></script>
+  <script src="js/rewards-ui.js?v=16"></script>
 </body>
 </html>
