@@ -15,6 +15,7 @@ const POTIONS = [
   { id: 'speed1',  name: 'Speed Potion I',   kind: 'speed', mult: 1.25,   duration: 180, color: '#7fdcff' },
   { id: 'speed2',  name: 'Speed Potion II',  kind: 'speed', mult: 1.5,    duration: 120, color: '#4fc8ff' },
   { id: 'speed3',  name: 'Speed Potion III', kind: 'speed', mult: 2,      duration: 60,  color: '#2aa8ff' },
+  { id: 'godly',   name: 'Godly Potion',     kind: 'next',  mult: 10000,  color: '#fff0a8' },
   { id: 'fortune', name: 'Fortune Drop',     kind: 'next',  mult: 60000,  color: '#ffd36b' },
   { id: 'miracle', name: 'Miracle Drop',     kind: 'next',  mult: 200000, color: '#ff8cf0' }
 ];

@@ -12,6 +12,7 @@ const TIERS = {
   secret:    { label: 'Elusive',    color: '#fff27a' },
   divine:    { label: 'Exotic',    color: '#7ff5ff' },
   cosmic:    { label: 'Exceptional',    color: '#ff8cf0' },
+  phenomenal: { label: 'Phenomenal',    color: '#00ffc8' },
   transcendent: { label: 'Transcendent', color: '#b26bff' }
 };
 
@@ -44,6 +45,7 @@ const AURAS = [
   { id: 'singularity', name: 'Galaxy',       chance: 16384, tier: 'cosmic' },
 
   // Added in update 3
+  { id: 'virtual',      name: 'Virtual',       chance: 240000,  tier: 'phenomenal' },
   { id: 'hollowpurple', name: 'Hollow Purple', chance: 1000000, tier: 'transcendent' }
 ];
 

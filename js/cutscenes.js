@@ -1105,6 +1105,216 @@ const Cutscene = (() => {
   };
 
   // =====================================================================
+  // Scene: Virtual (1 in 240,000)
+  // Terminal text types out -> digital rain fills the screen -> the image
+  // glitches harder and harder -> flash -> a neon wireframe world: a grid
+  // floor rushing toward you and two spinning wireframe cubes.
+  // =====================================================================
+  SCENES.virtual = () => {
+    const T_RAIN = 0.9;     // digital rain starts
+    const T_GLITCH = 3.6;   // glitches start
+    const T_WORLD = 5.6;    // flash, wireframe world appears
+    const COL_W = 14;
+    const GLYPHS = '0123456789ABCDEF<>/{}[]#$%&*+=';
+    const LINES = [
+      { at: 0.3, text: '> connecting…' },
+      { at: 1.0, text: '> loading world.exe' },
+      { at: 1.8, text: '> rendering aura…' },
+      { at: 2.6, text: '> WARNING: luck overflow' }
+    ];
+    let cols = [];
+    let W, H, cx, cy;
+
+    const glyph = () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+
+    function layout(width, height) {
+      W = width;
+      H = height;
+      cx = width / 2;
+      cy = height * 0.36;
+      const n = Math.ceil(width / COL_W);
+      cols = [];
+      for (let i = 0; i < n; i++) {
+        cols.push({ y: -Math.random() * height, v: 220 + Math.random() * 320, acc: 0, order: Math.random() });
+      }
+    }
+
+    // Rotates and projects a 3D point onto the screen
+    function project(x, y, z, ax, ay, size, ox, oy) {
+      let x1 = x * Math.cos(ay) - z * Math.sin(ay);
+      let z1 = x * Math.sin(ay) + z * Math.cos(ay);
+      let y1 = y * Math.cos(ax) - z1 * Math.sin(ax);
+      let z2 = y * Math.sin(ax) + z1 * Math.cos(ax);
+      const f = 3 / (z2 + 4);
+      return [ox + x1 * size * f, oy + y1 * size * f];
+    }
+
+    const CUBE_V = [];
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) CUBE_V.push([x, y, z]);
+    const CUBE_E = [];
+    for (let i = 0; i < 8; i++) {
+      for (let j = i + 1; j < 8; j++) {
+        const d = CUBE_V[i].reduce((s, v, k) => s + (v !== CUBE_V[j][k] ? 1 : 0), 0);
+        if (d === 1) CUBE_E.push([i, j]);
+      }
+    }
+
+    function cube(c, ax, ay, size, color, alpha, width) {
+      const pts = CUBE_V.map(v => project(v[0], v[1], v[2], ax, ay, size, cx, cy));
+      c.globalAlpha = alpha;
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.beginPath();
+      for (const [a, b] of CUBE_E) {
+        c.moveTo(pts[a][0], pts[a][1]);
+        c.lineTo(pts[b][0], pts[b][1]);
+      }
+      c.stroke();
+      return pts;
+    }
+
+    function glitchBars(c, amount) {
+      const colors = ['rgba(0,255,200,0.5)', 'rgba(255,0,200,0.45)', 'rgba(255,255,255,0.35)'];
+      for (let i = 0; i < amount; i++) {
+        c.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+        const y = Math.random() * H;
+        const x = Math.random() < 0.5 ? 0 : Math.random() * W * 0.6;
+        c.fillRect(x, y, W * (0.2 + Math.random() * 0.8), 2 + Math.random() * 14);
+      }
+    }
+
+    return {
+      flashAt: T_WORLD,
+      flashColor: '#b8fff0',
+      textAt: 7.8,
+      autoCloseAt: 22,
+
+      init(width, height) { layout(width, height); },
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        const world = t >= T_WORLD;
+
+        // Before the world: soft fade for rain trails. After: clean frame.
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = world ? '#000' : 'rgba(0,0,0,0.08)'; // low fade = long rain trails
+        c.fillRect(0, 0, width, height);
+
+        // Screen jitter while glitching
+        c.save();
+        const g = prog(t, T_GLITCH, T_WORLD);
+        if (!world && g > 0 && Math.random() < 0.3 + g * 0.5) {
+          c.translate((Math.random() - 0.5) * 10 * g, (Math.random() - 0.5) * 4 * g);
+        }
+        c.globalCompositeOperation = 'lighter';
+
+        if (!world) {
+          // ---- Digital rain ----
+          const density = prog(t, T_RAIN, T_RAIN + 2.2);
+          const freeze = prog(t, T_WORLD - 0.5, T_WORLD);
+          c.font = `bold ${COL_W - 1}px monospace`;
+          c.textBaseline = 'top';
+          for (let i = 0; i < cols.length; i++) {
+            const col = cols[i];
+            if (col.order > density) continue;
+            // Heads move in whole character steps, leaving a trail of glyphs behind
+            col.acc += col.v * dt * (1 - freeze);
+            while (col.acc >= COL_W) {
+              col.acc -= COL_W;
+              c.globalAlpha = 0.85;
+              c.fillStyle = '#00ff9c';
+              c.fillText(glyph(), i * COL_W, col.y); // old head turns green
+              col.y += COL_W;
+              if (col.y > height + 40) col.y = -Math.random() * height * 0.4;
+            }
+            c.globalAlpha = 1;
+            c.fillStyle = '#e6fff8';
+            c.fillText(glyph(), i * COL_W, col.y);
+          }
+
+          // ---- Terminal lines typing out (top left) ----
+          const termVis = 1 - prog(t, 3.4, 4.2);
+          if (termVis > 0) {
+            c.font = 'bold 13px monospace';
+            c.fillStyle = '#7dffd8';
+            LINES.forEach((ln, i) => {
+              const chars = Math.floor((t - ln.at) * 24);
+              if (chars <= 0) return;
+              c.globalAlpha = termVis * (i === 3 ? (0.6 + 0.4 * Math.sin(t * 14)) : 0.9);
+              c.fillStyle = i === 3 ? '#ff7ad9' : '#7dffd8';
+              c.fillText(ln.text.slice(0, chars), 18, height * 0.12 + i * 20);
+            });
+          }
+
+          // ---- Glitch bars, getting stronger ----
+          if (g > 0) {
+            c.globalAlpha = 1;
+            glitchBars(c, Math.round(1 + g * 8));
+          }
+        } else {
+          // ---- Wireframe world ----
+          const tt = t - T_WORLD;
+          const k = ease.outCubic(prog(tt, 0, 1.6));
+          const hy = height * 0.6;
+
+          glow(c, cx, hy, width * 0.95, '0,255,200', 0.22 * k);
+          glow(c, cx, hy, width * 0.4, '255,0,200', 0.12 * k);
+
+          // Grid floor: lines toward the vanishing point + rows rushing toward you
+          c.strokeStyle = '#00ffc8';
+          c.lineWidth = 1;
+          c.globalAlpha = 0.45 * k;
+          c.beginPath();
+          for (let i = -14; i <= 14; i++) {
+            c.moveTo(cx + i * 5, hy);
+            c.lineTo(cx + i * width * 0.16, height);
+          }
+          c.stroke();
+          const rows = 14;
+          for (let j = 0; j < rows; j++) {
+            const d = ((j + tt * 1.6) % rows) / rows;
+            const y = hy + (height - hy) * d * d;
+            c.globalAlpha = 0.6 * d * k;
+            c.beginPath();
+            c.moveTo(0, y);
+            c.lineTo(width, y);
+            c.stroke();
+          }
+          // Horizon line
+          c.globalAlpha = 0.9 * k;
+          c.strokeStyle = '#aaffee';
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(0, hy);
+          c.lineTo(width, hy);
+          c.stroke();
+
+          // Spinning cubes, growing in with a little overshoot
+          const pop = k < 1 ? k * (1 + Math.sin(k * Math.PI) * 0.25) : 1;
+          const size = Math.min(width, height) * 0.3 * pop;
+          const pts = cube(c, tt * 0.7, tt * 1.1, size, '#aaffee', 0.95, 2);
+          cube(c, -tt * 0.9, -tt * 1.4, size * 0.5, '#ff7ad9', 0.85, 1.5);
+          for (const [px, py] of pts) glow(c, px, py, 12, '170,255,240', 0.8 * k);
+          glow(c, cx, cy, size * 0.6, '0,255,200', 0.18 * k);
+
+          // Occasional small glitches keep it feeling digital
+          if (Math.random() < 0.06) glitchBars(c, 1 + Math.floor(Math.random() * 2));
+
+          // Scanlines
+          c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = 0.16;
+          c.fillStyle = '#000';
+          for (let y = 0; y < height; y += 3) c.fillRect(0, y, width, 1);
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+      }
+    };
+  };
+
+  // =====================================================================
   // Scene: Hollow Purple (1 in 1,000,000) - the biggest one
   // Black screen -> a blue orb that pulls energy in -> a red orb that
   // pushes energy out -> they circle each other with lightning and the
