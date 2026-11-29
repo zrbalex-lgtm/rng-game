@@ -63,7 +63,12 @@ const AURAS = [
   // Added in batch 3
   { id: 'bigbang',      name: 'Big Bang',      chance: 5000000,   tier: 'transcendent' },
   { id: 'multiverse',   name: 'Multiverse',    chance: 20000000,  tier: 'transcendent' },
-  { id: 'infinity',     name: 'Infinity',      chance: 100000000, tier: 'unstable' }
+  { id: 'infinity',     name: 'Infinity',      chance: 100000000, tier: 'unstable' },
+
+  // Luck-themed auras
+  { id: 'luck',        name: 'Luck',        chance: 77,   tier: 'epic' },
+  { id: 'fortune',     name: 'Fortune',     chance: 777,  tier: 'legendary' },
+  { id: 'luckyseven',  name: 'Lucky Seven', chance: 7777, tier: 'divine' }
 ];
 
 // Auras at or above this chance (1 in N) can have a full-screen cutscene.
