@@ -245,6 +245,8 @@ body {
 .dev-label { font-size: 13px; color: var(--muted); }
 .dev-row { display: flex; gap: 8px; }
 .dev-row > .btn.secondary { flex: 1; }
+.dev-row.wrap { flex-wrap: wrap; }
+.dev-row.wrap > .btn.secondary { flex: 1 1 30%; padding-left: 6px; padding-right: 6px; }
 .dev-row select {
   flex: 1;
   min-width: 0;

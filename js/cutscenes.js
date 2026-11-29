@@ -78,7 +78,16 @@ const Cutscene = (() => {
     nameEl.textContent = aura.name;
     subEl.textContent = `${TIERS[aura.tier].label} · ${formatChance(aura.chance)}`;
     teaserEl.textContent = scene.teaser || '';
-    [teaserEl, textEl, hintEl].forEach(e => e.classList.remove('show'));
+    // Hide leftover text instantly (no fade) so the previous cutscene's name never shows
+    [teaserEl, textEl, hintEl].forEach(e => {
+      e.style.transition = 'none';
+      e.classList.remove('show');
+      void e.offsetWidth;
+      e.style.transition = '';
+    });
+    // Shrink the title for long words so it always fits the screen width
+    const longest = Math.max(...aura.name.split(' ').map(word => word.length));
+    nameEl.style.fontSize = `min(76px, ${Math.min(12, 86 / (longest * 0.98)).toFixed(2)}vw)`;
     flashEl.classList.remove('go');
     flashEl.style.background = scene.flashColor || '#fff';
 
@@ -266,6 +275,444 @@ const Cutscene = (() => {
             c.globalAlpha = 1;
           }
         }
+      }
+    };
+  };
+
+  // =====================================================================
+  // Smaller cutscenes (1 in 1,000 to 1 in 4,096). Short and simple,
+  // each one a little longer and richer the rarer the aura is.
+  // =====================================================================
+
+  // Shared starfield helper for the small scenes
+  function makeStars(n) {
+    const arr = [];
+    for (let i = 0; i < n; i++) {
+      arr.push({ x: Math.random(), y: Math.random(), s: 0.5 + Math.random(), p: Math.random() * 6.28, d: Math.random() * 0.8 });
+    }
+    return arr;
+  }
+
+  function drawStars(c, arr, t, width, height, vis) {
+    c.fillStyle = '#e6eaff';
+    for (const s of arr) {
+      c.globalAlpha = vis * prog(t, s.d, s.d + 0.8) * (0.3 + 0.25 * Math.sin(t * 2.2 + s.p));
+      c.fillRect(s.x * width, s.y * height, s.s, s.s);
+    }
+    c.globalAlpha = 1;
+  }
+
+  // ---------- Eclipse (1 in 1,000, ~3.5 s): moon slides over the sun, corona appears ----------
+  SCENES.eclipse = () => {
+    let stars, cx, cy, R;
+    const layout = (w, h) => { cx = w / 2; cy = h * 0.42; R = Math.min(w, h) * 0.17; };
+    return {
+      textAt: 3.0,
+      autoCloseAt: 14,
+      init(w, h) { layout(w, h); stars = makeStars(110); },
+      resize: layout,
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = '#000';
+        c.fillRect(0, 0, width, height);
+        c.globalCompositeOperation = 'lighter';
+
+        const cover = ease.inOut(prog(t, 0.6, 2.4));   // 0 = sun visible, 1 = fully covered
+        drawStars(c, stars, t, width, height, 0.3 + cover * 0.7);
+
+        // Sun
+        const sunVis = prog(t, 0.1, 0.7);
+        glow(c, cx, cy, R * (3 - cover * 1.2), '255,210,120', sunVis * (0.6 - cover * 0.3));
+        c.globalAlpha = sunVis;
+        c.fillStyle = '#fff4d6';
+        c.beginPath();
+        c.arc(cx, cy, R, 0, Math.PI * 2);
+        c.fill();
+
+        // Corona rays once the sun is covered
+        const corona = prog(t, 2.2, 3.0);
+        if (corona > 0) {
+          c.strokeStyle = '#ffe6b0';
+          c.lineWidth = 1.2;
+          for (let i = 0; i < 36; i++) {
+            const a = i / 36 * Math.PI * 2 + t * 0.15;
+            const len = R * (0.35 + 0.35 * Math.abs(Math.sin(i * 2.7 + t * 0.8)));
+            c.globalAlpha = corona * 0.45;
+            c.beginPath();
+            c.moveTo(cx + Math.cos(a) * R * 1.02, cy + Math.sin(a) * R * 1.02);
+            c.lineTo(cx + Math.cos(a) * (R + len), cy + Math.sin(a) * (R + len));
+            c.stroke();
+          }
+          c.globalAlpha = 1;
+          glow(c, cx, cy, R * 1.9, '255,225,170', corona * 0.6);
+        }
+
+        // Moon (solid black) slides in from the left
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = '#000';
+        const mx = cx - R * 2.6 * (1 - cover);
+        c.beginPath();
+        c.arc(mx, cy + R * 0.12 * (1 - cover), R * 1.01, 0, Math.PI * 2);
+        c.fill();
+
+        // "Diamond ring": a bright spark on the edge right at totality
+        const spark = prog(t, 2.25, 2.45) * (1 - prog(t, 2.6, 3.2));
+        if (spark > 0) {
+          c.globalCompositeOperation = 'lighter';
+          glow(c, cx + R * 0.72, cy - R * 0.72, R * 0.9, '255,255,255', spark);
+        }
+      }
+    };
+  };
+
+  // ---------- Deep Sea (1 in 1,500, ~4 s): sinking into dark water, glowing creatures light up ----------
+  SCENES.abyssal = () => {
+    let bubbles, glows, cx, cy;
+    const layout = (w, h) => { cx = w / 2; cy = h * 0.42; };
+    return {
+      teaser: 'sinking deeper…',
+      teaserAt: 0.3,
+      teaserEnd: 2.0,
+      textAt: 3.6,
+      autoCloseAt: 15,
+      init(w, h) {
+        layout(w, h);
+        bubbles = [];
+        for (let i = 0; i < 70; i++) {
+          bubbles.push({ x: Math.random(), y: Math.random() * 1.2, r: 1 + Math.random() * 3.5, v: 30 + Math.random() * 70, p: Math.random() * 6.28 });
+        }
+        glows = [];
+        for (let i = 0; i < 260; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.pow(Math.random(), 0.7);
+          glows.push({ a, d, s: 1.5 + Math.random() * 2.5, p: Math.random() * 6.28, col: Math.random() < 0.7 ? '#4ff0ff' : '#9d7bff' });
+        }
+      },
+      resize: layout,
+      draw(c, t, dt, width, height) {
+        // Water gets darker as we sink
+        const depth = prog(t, 0, 2.2);
+        const g = c.createLinearGradient(0, 0, 0, height);
+        g.addColorStop(0, `rgb(${Math.round(10 - depth * 8)},${Math.round(60 - depth * 50)},${Math.round(110 - depth * 90)})`);
+        g.addColorStop(1, '#00030a');
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = g;
+        c.fillRect(0, 0, width, height);
+        c.globalCompositeOperation = 'lighter';
+
+        // Light rays from the surface, fading as we go down
+        const rayVis = 1 - depth * 0.85;
+        for (let i = 0; i < 5; i++) {
+          const x = width * (0.1 + i * 0.2) + Math.sin(t * 0.6 + i) * 20;
+          const rg = c.createLinearGradient(0, 0, 0, height * 0.8);
+          rg.addColorStop(0, 'rgba(140,220,255,0.18)');
+          rg.addColorStop(1, 'rgba(140,220,255,0)');
+          c.globalAlpha = rayVis;
+          c.fillStyle = rg;
+          c.beginPath();
+          c.moveTo(x - 12, 0);
+          c.lineTo(x + 12, 0);
+          c.lineTo(x + 60, height * 0.8);
+          c.lineTo(x + 10, height * 0.8);
+          c.closePath();
+          c.fill();
+        }
+
+        // Rising bubbles
+        c.strokeStyle = '#bfefff';
+        c.lineWidth = 1;
+        for (const b of bubbles) {
+          b.y -= b.v * dt / height;
+          if (b.y < -0.05) { b.y = 1.05; b.x = Math.random(); }
+          c.globalAlpha = 0.35;
+          c.beginPath();
+          c.arc(b.x * width + Math.sin(t * 2 + b.p) * 6, b.y * height, b.r, 0, Math.PI * 2);
+          c.stroke();
+        }
+
+        // Glowing creatures light up in a wave spreading from the center
+        const wave = prog(t, 2.0, 3.4);
+        if (wave > 0) {
+          const maxR = Math.min(width, height) * 0.55;
+          for (const p of glows) {
+            const on = clamp((wave - p.d) * 4, 0, 1);
+            if (on <= 0) continue;
+            c.globalAlpha = on * (0.65 + 0.35 * Math.sin(t * 3 + p.p));
+            c.fillStyle = p.col;
+            const r = p.d * maxR + Math.sin(t + p.p) * 4;
+            c.fillRect(cx + Math.cos(p.a) * r, cy + Math.sin(p.a) * r * 0.8, p.s, p.s);
+          }
+          c.globalAlpha = 1;
+          glow(c, cx, cy, 60 + wave * 90, '80,230,255', 0.55 * wave);
+        }
+        c.globalAlpha = 1;
+      }
+    };
+  };
+
+  // ---------- Halo (1 in 2,048, ~4.5 s): golden light, a ring draws itself, feathers of light fall ----------
+  SCENES.seraphim = () => {
+    let motes, cx, cy, R;
+    const layout = (w, h) => { cx = w / 2; cy = h * 0.36; R = Math.min(w, h) * 0.26; };
+    return {
+      flashAt: 3.2,
+      flashColor: '#fff4d0',
+      textAt: 4.0,
+      autoCloseAt: 15,
+      init(w, h) {
+        layout(w, h);
+        motes = [];
+        for (let i = 0; i < 90; i++) {
+          motes.push({ x: Math.random(), y: Math.random() * -1, v: 15 + Math.random() * 35, s: 1 + Math.random() * 2, p: Math.random() * 6.28 });
+        }
+      },
+      resize: layout,
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = '#000';
+        c.fillRect(0, 0, width, height);
+        c.globalCompositeOperation = 'lighter';
+
+        // Soft light from above
+        const light = prog(t, 0.2, 2.0);
+        glow(c, cx, -height * 0.1, height * 0.8, '255,220,150', 0.35 * light);
+
+        // Light rays behind the ring
+        const rays = prog(t, 1.6, 3.2);
+        if (rays > 0) {
+          c.strokeStyle = '#ffe9b8';
+          c.lineWidth = 2;
+          for (let i = 0; i < 24; i++) {
+            const a = i / 24 * Math.PI * 2 + t * 0.1;
+            c.globalAlpha = rays * 0.18;
+            c.beginPath();
+            c.moveTo(cx, cy);
+            c.lineTo(cx + Math.cos(a) * height, cy + Math.sin(a) * height);
+            c.stroke();
+          }
+        }
+
+        // The ring draws itself, then brightens
+        const drawK = ease.inOut(prog(t, 0.7, 2.6));
+        const bright = prog(t, 3.0, 3.6);
+        if (drawK > 0) {
+          c.globalAlpha = 1;
+          glow(c, cx, cy, R * 1.6, '255,215,140', 0.25 + bright * 0.4);
+          c.lineCap = 'round';
+          for (const [lw, col, al] of [[14, '#ffcf70', 0.25], [6, '#ffe7a8', 0.6], [2.5, '#ffffff', 1]]) {
+            c.lineWidth = lw;
+            c.strokeStyle = col;
+            c.globalAlpha = al;
+            c.beginPath();
+            c.ellipse(cx, cy, R, R * 0.32, 0, -Math.PI / 2, -Math.PI / 2 + drawK * Math.PI * 2);
+            c.stroke();
+          }
+          c.lineCap = 'butt';
+          // Spark at the tip while drawing
+          if (drawK < 1) {
+            const a = -Math.PI / 2 + drawK * Math.PI * 2;
+            glow(c, cx + Math.cos(a) * R, cy + Math.sin(a) * R * 0.32, 26, '255,255,255', 1);
+          }
+        }
+
+        // Falling light motes
+        const mv = prog(t, 1.0, 2.5);
+        c.fillStyle = '#fff1c9';
+        for (const m of motes) {
+          m.y += m.v * dt / height;
+          if (m.y > 1.05) { m.y = -0.05; m.x = Math.random(); }
+          c.globalAlpha = mv * (0.4 + 0.4 * Math.sin(t * 3 + m.p));
+          c.fillRect(m.x * width + Math.sin(t * 1.5 + m.p) * 10, m.y * height, m.s, m.s);
+        }
+        c.globalAlpha = 1;
+      }
+    };
+  };
+
+  // ---------- Hourglass (1 in 3,000, ~4.5 s): sand runs out, time stops, a clock ring appears ----------
+  SCENES.chronos = () => {
+    let stars, grains, cx, cy, S;
+    const layout = (w, h) => { cx = w / 2; cy = h * 0.42; S = Math.min(w, h) * 0.2; };
+    return {
+      flashAt: 3.0,
+      flashColor: '#ffe7b0',
+      textAt: 4.2,
+      autoCloseAt: 15,
+      init(w, h) {
+        layout(w, h);
+        stars = makeStars(90);
+        grains = [];
+        for (let i = 0; i < 60; i++) grains.push({ y: Math.random(), v: 0.8 + Math.random() * 0.6, x: (Math.random() - 0.5) * 2 });
+      },
+      resize: layout,
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = '#000';
+        c.fillRect(0, 0, width, height);
+
+        const frozen = t >= 3.0;
+        const run = prog(t, 0.6, 3.0);          // how much sand has fallen
+        const shown = prog(t, 0.1, 0.7);
+        const topY = cy - S * 1.2, botY = cy + S * 1.2, half = S * 0.75;
+
+        c.globalCompositeOperation = 'lighter';
+        drawStars(c, stars, t, width, height, 0.6);
+        glow(c, cx, cy, S * 2.2, '255,200,110', 0.15 * shown + (frozen ? 0.25 * prog(t, 3.0, 3.6) : 0));
+
+        // Sand in the top bulb (shrinking triangle)
+        c.globalCompositeOperation = 'source-over';
+        c.fillStyle = '#e9b55a';
+        c.globalAlpha = shown;
+        const topLevel = 1 - run;
+        if (topLevel > 0.01) {
+          const yTop = cy - S * 1.1 * topLevel;
+          c.beginPath();
+          c.moveTo(cx - half * topLevel, yTop);
+          c.lineTo(cx + half * topLevel, yTop);
+          c.lineTo(cx, cy);
+          c.closePath();
+          c.fill();
+        }
+        // Sand pile in the bottom bulb (growing mound)
+        if (run > 0.01) {
+          const hPile = S * 1.05 * run;
+          c.beginPath();
+          c.moveTo(cx - half * 0.98, botY - 2);
+          c.lineTo(cx + half * 0.98, botY - 2);
+          c.lineTo(cx + half * 0.98 * (1 - run * 0.6), botY - 2 - hPile * 0.4);
+          c.lineTo(cx, botY - 2 - hPile);
+          c.lineTo(cx - half * 0.98 * (1 - run * 0.6), botY - 2 - hPile * 0.4);
+          c.closePath();
+          c.fill();
+        }
+
+        // Falling stream of grains (stops when time freezes)
+        c.globalCompositeOperation = 'lighter';
+        if (run > 0 && run < 1) {
+          c.fillStyle = '#ffd88a';
+          for (const g of grains) {
+            if (!frozen) g.y = (g.y + g.v * dt * 1.6) % 1;
+            c.globalAlpha = 0.9;
+            c.fillRect(cx + g.x, cy + g.y * (S * 1.15), 1.6, 1.6);
+          }
+        }
+
+        // Glass outline
+        c.globalAlpha = shown;
+        c.strokeStyle = '#ffe2a8';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.moveTo(cx - half, topY);
+        c.lineTo(cx + half, topY);
+        c.lineTo(cx + 4, cy);
+        c.lineTo(cx + half, botY);
+        c.lineTo(cx - half, botY);
+        c.lineTo(cx - 4, cy);
+        c.closePath();
+        c.stroke();
+        c.lineWidth = 5;
+        c.beginPath();
+        c.moveTo(cx - half - 10, topY); c.lineTo(cx + half + 10, topY);
+        c.moveTo(cx - half - 10, botY); c.lineTo(cx + half + 10, botY);
+        c.stroke();
+
+        // Time stops: a clock ring with 12 ticks fades in and turns slowly
+        if (frozen) {
+          const k = ease.outCubic(prog(t, 3.0, 3.8));
+          const rr = S * (1.9 + (1 - k) * 0.6);
+          c.globalAlpha = k * 0.8;
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.arc(cx, cy, rr, 0, Math.PI * 2);
+          c.stroke();
+          for (let i = 0; i < 12; i++) {
+            const a = i / 12 * Math.PI * 2 + (t - 3) * 0.2;
+            const inner = rr - (i % 3 === 0 ? 14 : 7);
+            c.lineWidth = i % 3 === 0 ? 3 : 1.5;
+            c.beginPath();
+            c.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+            c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+            c.stroke();
+          }
+        }
+        c.globalAlpha = 1;
+      }
+    };
+  };
+
+  // ---------- Nebula (1 in 4,096, ~5 s): colored gas clouds swirl, new stars ignite ----------
+  SCENES.nebulacrown = () => {
+    let stars, clouds, births, cx, cy, M;
+    const layout = (w, h) => { cx = w / 2; cy = h * 0.42; M = Math.min(w, h); };
+    return {
+      teaser: 'a cloud of color is forming…',
+      teaserAt: 0.4,
+      teaserEnd: 2.2,
+      flashAt: 3.8,
+      flashColor: '#ffd0f4',
+      textAt: 4.6,
+      autoCloseAt: 16,
+      init(w, h) {
+        layout(w, h);
+        stars = makeStars(150);
+        const cols = ['255,90,200', '120,110,255', '80,200,255', '200,90,255', '255,140,120'];
+        clouds = [];
+        for (let i = 0; i < 9; i++) {
+          clouds.push({
+            a: Math.random() * Math.PI * 2, d: 0.1 + Math.random() * 0.3,
+            r: 0.25 + Math.random() * 0.25, col: cols[i % cols.length],
+            sp: (Math.random() < 0.5 ? -1 : 1) * (0.08 + Math.random() * 0.12), delay: i * 0.18
+          });
+        }
+        births = [];
+        for (let i = 0; i < 7; i++) {
+          births.push({ x: (Math.random() - 0.5) * 0.6, y: (Math.random() - 0.5) * 0.5, at: 2.2 + i * 0.25 });
+        }
+      },
+      resize: layout,
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = '#000';
+        c.fillRect(0, 0, width, height);
+        c.globalCompositeOperation = 'lighter';
+        drawStars(c, stars, t, width, height, 1);
+
+        // Drifting gas clouds that slowly grow
+        const swell = 0.7 + 0.3 * ease.outCubic(prog(t, 0.5, 4));
+        for (const cl of clouds) {
+          const vis = prog(t, 0.3 + cl.delay, 1.8 + cl.delay);
+          const a = cl.a + t * cl.sp;
+          const x = cx + Math.cos(a) * cl.d * M, y = cy + Math.sin(a) * cl.d * M * 0.7;
+          glow(c, x, y, cl.r * M * swell, cl.col, 0.28 * vis);
+        }
+
+        // Newborn stars ignite one by one
+        for (const b of births) {
+          const k = prog(t, b.at, b.at + 0.3);
+          if (k <= 0) continue;
+          const pop = 1 + (1 - prog(t, b.at, b.at + 0.6)) * 1.5;
+          const x = cx + b.x * M, y = cy + b.y * M;
+          glow(c, x, y, 26 * pop, '255,255,255', 0.9 * k);
+          c.globalAlpha = k * 0.5;
+          c.strokeStyle = '#ffffff';
+          c.lineWidth = 1;
+          c.beginPath();
+          c.moveTo(x - 14 * pop, y); c.lineTo(x + 14 * pop, y);
+          c.moveTo(x, y - 14 * pop); c.lineTo(x, y + 14 * pop);
+          c.stroke();
+          c.globalAlpha = 1;
+        }
+
+        // Bright heart of the nebula after the flash
+        const heart = prog(t, 3.8, 4.6);
+        if (heart > 0) glow(c, cx, cy, M * 0.18 * (1 + Math.sin(t * 2) * 0.05), '255,200,240', 0.6 * heart);
+        c.globalAlpha = 1;
       }
     };
   };
