@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d17">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Aura RNG</title>
-  <link rel="stylesheet" href="css/style.css?v=13">
+  <link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
 
@@ -106,7 +106,13 @@
             <button class="btn small primary" data-dev="pity-fill">Fill counter</button>
           </div>
         </div>
-        <button class="btn secondary" data-dev="rarest">Test Hollow Purple (cutscene + achievement)</button>
+        <button class="btn secondary" data-dev="rarest">Test rarest aura (cutscene + achievement)</button>
+        <div class="dev-row wrap">
+          <button class="btn secondary" data-dev="force-id" data-id="hollowpurple">Hollow Purple</button>
+          <button class="btn secondary" data-dev="force-id" data-id="bigbang">Big Bang</button>
+          <button class="btn secondary" data-dev="force-id" data-id="multiverse">Multiverse</button>
+          <button class="btn secondary" data-dev="force-id" data-id="infinity">Infinity</button>
+        </div>
         <div class="dev-row wrap">
           <button class="btn secondary" data-dev="force-id" data-id="oblivion">Comet</button>
           <button class="btn secondary" data-dev="force-id" data-id="genesis">Aurora</button>
@@ -166,13 +172,13 @@
 
   <!-- ?v=N forces browsers to load fresh files after an update: bump N on every release. -->
   <!-- Load order matters: data -> storage -> rng -> pity -> potions -> game core -> cutscenes -> ui -->
-  <script src="js/auras.js?v=13"></script>
-  <script src="js/storage.js?v=13"></script>
-  <script src="js/rng.js?v=13"></script>
-  <script src="js/pity.js?v=13"></script>
-  <script src="js/potions.js?v=13"></script>
-  <script src="js/game.js?v=13"></script>
-  <script src="js/cutscenes.js?v=13"></script>
-  <script src="js/ui.js?v=13"></script>
+  <script src="js/auras.js?v=14"></script>
+  <script src="js/storage.js?v=14"></script>
+  <script src="js/rng.js?v=14"></script>
+  <script src="js/pity.js?v=14"></script>
+  <script src="js/potions.js?v=14"></script>
+  <script src="js/game.js?v=14"></script>
+  <script src="js/cutscenes.js?v=14"></script>
+  <script src="js/ui.js?v=14"></script>
 </body>
 </html>

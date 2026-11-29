@@ -3105,5 +3105,554 @@ const Cutscene = (() => {
     };
   };
 
+  // =====================================================================
+  // Batch 3 cutscenes: Big Bang, Multiverse, Infinity (the biggest ones)
+  // =====================================================================
+
+  // ---------- Big Bang (1 in 5,000,000, ~11 s): nothing -> one dot -> explosion -> galaxies form ----------
+  SCENES.bigbang = () => {
+    const T_DOT = 2.0, T_BANG = 5.4, T_FORM = 7.6;
+    const BEATS = [3.0, 3.8, 4.4, 4.85, 5.15];   // the dot pulses faster and faster
+    let parts = [], gals = [], clouds = [];
+    let W, H, cx, cy, M, diag;
+
+    function layout(width, height) {
+      W = width; H = height; cx = width / 2; cy = height * 0.42; M = Math.min(width, height); diag = Math.hypot(width, height);
+      gals = [];
+      const spots = [[-0.28, -0.22], [0.26, -0.26], [0.0, 0.02], [-0.3, 0.24], [0.3, 0.2], [0.05, -0.42], [-0.05, 0.42]];
+      spots.forEach(([x, y], i) => gals.push({ x: cx + x * width, y: cy + y * height * 0.7, r: M * (0.07 + (i === 2 ? 0.06 : 0.02 * (i % 2))), rot: Math.random() * 6.28, dir: i % 2 ? 1 : -1 }));
+    }
+
+    return {
+      teaser: 'before time, there was nothing…',
+      teaserAt: 0.5,
+      teaserEnd: 3.2,
+      flashAt: T_BANG,
+      flashColor: '#ffffff',
+      textAt: 10.8,
+      autoCloseAt: 26,
+
+      init(width, height) {
+        layout(width, height);
+        parts = [];
+        for (let i = 0; i < 950; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = Math.pow(Math.random(), 0.6) * diag * 0.9;
+          const g = Math.floor(Math.random() * gals.length);
+          parts.push({
+            a, sp, g, d: Math.pow(Math.random(), 0.7), arm: i % 2, j: (Math.random() - 0.5) * 0.5,
+            s: 0.8 + Math.random() * 1.5, delay: Math.random() * 0.6, hue: Math.random()
+          });
+        }
+        const cols = ['120,80,255', '255,80,180', '60,160,255', '255,150,80'];
+        clouds = [];
+        for (let i = 0; i < 6; i++) clouds.push({ a: Math.random() * 6.28, d: 0.15 + Math.random() * 0.3, r: 0.25 + Math.random() * 0.2, col: cols[i % 4] });
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = t < T_BANG ? '#000' : 'rgba(0,0,0,0.4)';
+        c.fillRect(0, 0, width, height);
+        c.save();
+        const bd = t - T_BANG;
+        let shake = 0;
+        BEATS.forEach(b => { const d = t - b; if (d >= 0 && d < 0.2) shake = Math.max(shake, 2 * (1 - d / 0.2)); });
+        if (bd >= 0) shake = 16 * Math.max(0, 1 - bd / 1.8);
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+        c.globalCompositeOperation = 'lighter';
+
+        if (bd < 0) {
+          // ---- A single dot of light, beating faster ----
+          const vis = prog(t, T_DOT, T_DOT + 0.8);
+          let beat = 0;
+          BEATS.forEach(b => { const d = t - b; if (d >= 0 && d < 0.4) beat = Math.max(beat, 1 - d / 0.4); });
+          const build = prog(t, T_DOT, T_BANG);
+          glow(c, cx, cy, (8 + beat * 30 + build * 20), '255,255,255', vis * (0.5 + beat * 0.5));
+          c.globalAlpha = vis;
+          c.fillStyle = '#fff';
+          c.fillRect(cx - 1, cy - 1, 2, 2);
+        } else {
+          // ---- Explosion, then matter cools and gathers into galaxies ----
+          const form = ease.inOut(prog(t, T_FORM, T_FORM + 2.4));
+          const zoom = 1 - prog(bd, 2, 6) * 0.08;   // slow pull back of the camera
+
+          // Glowing gas clouds appear as the universe cools
+          const gas = prog(bd, 0.8, 3) * (1 - form * 0.4);
+          for (const cl of clouds) {
+            const x = cx + Math.cos(cl.a + t * 0.05) * cl.d * M * 1.4, y = cy + Math.sin(cl.a + t * 0.05) * cl.d * M;
+            glow(c, x, y, cl.r * M * 1.6, cl.col, 0.22 * gas);
+          }
+
+          for (const p of parts) {
+            const life = bd - p.delay * 0.15;
+            if (life < 0) continue;
+            // Free flight with strong drag
+            const travel = p.sp * (1 - Math.exp(-life * 2.2)) * zoom;
+            let x = cx + Math.cos(p.a) * travel, y = cy + Math.sin(p.a) * travel;
+            if (form > 0) {
+              // Target: a spot on a little spiral galaxy
+              const g = gals[p.g];
+              const ang = g.rot + g.dir * t * 0.6 * (1.4 - p.d) + p.arm * Math.PI + p.d * 4.5 + p.j;
+              const tx = g.x + Math.cos(ang) * g.r * p.d * zoom;
+              const ty = g.y + Math.sin(ang) * g.r * p.d * 0.55 * zoom;
+              x += (tx - x) * form;
+              y += (ty - y) * form;
+            }
+            // Color cools from white-hot to yellow/orange, then settles into star colors
+            const cool = prog(life, 0, 2.5);
+            let col;
+            if (form > 0.3) col = p.hue < 0.5 ? '#cfe0ff' : p.hue < 0.8 ? '#ffe9c0' : '#ff9ad8';
+            else col = cool < 0.25 ? '#ffffff' : cool < 0.55 ? '#fff0a0' : cool < 0.85 ? '#ffb060' : '#ff7a6a';
+            c.globalAlpha = 0.85;
+            c.fillStyle = col;
+            c.fillRect(x, y, p.s, p.s);
+          }
+
+          // Galaxy cores
+          if (form > 0) gals.forEach(g => glow(c, g.x, g.y, g.r * 0.6, '255,230,200', 0.5 * form));
+
+          // Fireball and shock ring right after the bang
+          const fb = 1 - prog(bd, 0, 1.4);
+          if (fb > 0) glow(c, cx, cy, M * (0.2 + (1 - fb) * 0.9), '255,250,230', fb);
+          const ring = prog(bd, 0, 2);
+          if (ring < 1) {
+            c.globalAlpha = (1 - ring) * 0.8;
+            c.strokeStyle = '#fff6dc';
+            c.lineWidth = 4 * (1 - ring) + 0.5;
+            c.beginPath();
+            c.arc(cx, cy, ring * diag * 0.8, 0, Math.PI * 2);
+            c.stroke();
+          }
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
+  // ---------- Multiverse (1 in 20,000,000, ~11 s): reality cracks like glass, shards show other worlds ----------
+  SCENES.multiverse = () => {
+    const T_CRACK = 1.8, T_SHATTER = 4.8, T_FLY = 8.6, T_BURST = 9.4;
+    const KINDS = ['galaxy', 'aurora', 'fire', 'ocean', 'code', 'sakura', 'storm', 'void'];
+    let stars, cracks = [], shards = [], bubbles = [];
+    let W, H, cx, cy, M, diag;
+
+    function layout(width, height) {
+      W = width; H = height; cx = width / 2; cy = height * 0.42; M = Math.min(width, height); diag = Math.hypot(width, height);
+    }
+
+    function buildGlass() {
+      // Radial cracks from the center with a jagged ring crack, cut into shards
+      const n = 8;
+      const angs = [];
+      for (let i = 0; i < n; i++) angs.push((i + 0.2 + Math.random() * 0.6) / n * Math.PI * 2);
+      const ringR = angs.map(() => M * (0.28 + Math.random() * 0.14));
+      const far = diag;
+      const P = (a, r) => [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+      cracks = angs.map((a, i) => {
+        const pts = [[cx, cy]];
+        const steps = 10;
+        for (let k = 1; k <= steps; k++) {
+          const r = (k / steps) * far;
+          pts.push(P(a + (Math.random() - 0.5) * 0.06, r));
+        }
+        return { pts, delay: i * 0.18 };
+      });
+      shards = [];
+      for (let i = 0; i < n; i++) {
+        const a0 = angs[i], a1 = angs[(i + 1) % n] + (i === n - 1 ? Math.PI * 2 : 0);
+        const r0 = ringR[i], r1 = ringR[(i + 1) % n];
+        const mid = (a0 + a1) / 2;
+        shards.push({ poly: [[cx, cy], P(a0, r0), P(mid, (r0 + r1) / 2 * 1.05), P(a1, r1)], mid, inner: true, kind: KINDS[i % 8], spin: (Math.random() - 0.5) * 0.4 });
+        shards.push({ poly: [P(a0, r0), P(a0, far), P(a1, far), P(a1, r1), P(mid, (r0 + r1) / 2 * 1.05)], mid, inner: false, kind: KINDS[(i + 4) % 8], spin: (Math.random() - 0.5) * 0.3 });
+      }
+      shards.forEach(s => {
+        s.cx = s.poly.reduce((a, p) => a + p[0], 0) / s.poly.length;
+        s.cy = s.poly.reduce((a, p) => a + p[1], 0) / s.poly.length;
+        // Where its little world is drawn: inside the visible part of the shard
+        const wr = s.inner ? M * 0.18 : M * 0.62;
+        s.wx = clamp(cx + Math.cos(s.mid) * wr, W * 0.12, W * 0.88);
+        s.wy = clamp(cy + Math.sin(s.mid) * wr, H * 0.08, H * 0.92);
+      });
+      // The ring crack between radial cracks
+      for (let i = 0; i < n; i++) {
+        const a0 = angs[i], a1 = angs[(i + 1) % n] + (i === n - 1 ? Math.PI * 2 : 0);
+        const mid = (a0 + a1) / 2;
+        cracks.push({ pts: [P(a0, ringR[i]), P(mid, (ringR[i] + ringR[(i + 1) % n]) / 2 * 1.05), P(a1, ringR[(i + 1) % n])], delay: 1.8 + i * 0.08, ring: true });
+      }
+    }
+
+    // A tiny animated world drawn inside a shard (the shard is already clipped)
+    function world(c, kind, s, t) {
+      const x = s.wx, y = s.wy, r = M * 0.35;
+      c.globalCompositeOperation = 'source-over';
+      const bg = { galaxy: '#05031a', aurora: '#020c18', fire: '#1a0500', ocean: '#021a2e', code: '#000a04', sakura: '#2a1030', storm: '#0a0f1e', void: '#12001e' }[kind];
+      c.fillStyle = bg;
+      c.fillRect(x - diag, y - diag, diag * 2, diag * 2);
+      c.globalCompositeOperation = 'lighter';
+      if (kind === 'galaxy') {
+        c.fillStyle = '#e8d8ff';
+        for (let i = 0; i < 70; i++) {
+          const d = (i / 70), a = i * 0.9 + t * 0.8 * (1.2 - d);
+          c.fillRect(x + Math.cos(a) * d * r, y + Math.sin(a) * d * r * 0.5, 1.5, 1.5);
+        }
+        glow(c, x, y, r * 0.3, '255,200,255', 0.6);
+      } else if (kind === 'aurora') {
+        for (let i = 0; i < 24; i++) {
+          const px = x - r + i * r / 12;
+          const h = r * (0.4 + 0.3 * Math.sin(i * 0.5 + t * 2));
+          c.globalAlpha = 0.35;
+          c.fillStyle = i % 3 ? '#3cffa0' : '#b07cff';
+          c.fillRect(px, y - h * 0.5 + Math.sin(i * 0.3 + t) * 8, r / 14, h);
+        }
+        c.globalAlpha = 1;
+      } else if (kind === 'fire') {
+        glow(c, x, y + r * 0.2, r * 0.8, '255,110,30', 0.7);
+        c.fillStyle = '#ffc070';
+        for (let i = 0; i < 30; i++) c.fillRect(x + Math.sin(i * 7.1) * r * 0.6, y + r * 0.5 - ((t * 60 + i * 23) % (r * 1.2)), 2, 2);
+      } else if (kind === 'ocean') {
+        c.strokeStyle = '#6fd0ff';
+        c.lineWidth = 1.5;
+        for (let i = 0; i < 8; i++) {
+          c.globalAlpha = 0.5;
+          c.beginPath();
+          for (let k = -10; k <= 10; k++) {
+            const px = x + k * r / 10, py = y - r * 0.4 + i * r * 0.12 + Math.sin(k * 0.6 + t * 2 + i) * 4;
+            if (k === -10) c.moveTo(px, py); else c.lineTo(px, py);
+          }
+          c.stroke();
+        }
+        c.globalAlpha = 1;
+      } else if (kind === 'code') {
+        c.font = 'bold 12px monospace';
+        c.fillStyle = '#2bff8a';
+        for (let i = 0; i < 14; i++) {
+          const px = x - r * 0.7 + i * r * 0.1;
+          const py = y - r * 0.6 + ((t * 90 + i * 37) % (r * 1.2));
+          c.fillText(String.fromCharCode(48 + ((i * 7 + Math.floor(t * 10)) % 10)), px, py);
+        }
+      } else if (kind === 'sakura') {
+        c.fillStyle = '#ffb0d4';
+        for (let i = 0; i < 26; i++) {
+          const px = x - r * 0.7 + ((i * 31 + t * 25) % (r * 1.4));
+          const py = y - r * 0.6 + ((i * 47 + t * 40) % (r * 1.2));
+          c.beginPath();
+          c.ellipse(px, py, 3, 1.8, i + t, 0, Math.PI * 2);
+          c.fill();
+        }
+      } else if (kind === 'storm') {
+        if (Math.sin(t * 5 + s.mid * 3) > 0.7) {
+          c.strokeStyle = '#dfe8ff';
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(x, y - r * 0.6);
+          for (let k = 1; k <= 6; k++) c.lineTo(x + (Math.random() - 0.5) * 30, y - r * 0.6 + k * r * 0.2);
+          c.stroke();
+        }
+      } else {
+        glow(c, x, y, r * 0.6, '180,60,255', 0.6);
+        c.globalAlpha = 0.6;
+        c.strokeStyle = '#e0b0ff';
+        c.beginPath();
+        c.arc(x, y, r * 0.2 * (1 + Math.sin(t * 3) * 0.1), 0, Math.PI * 2);
+        c.stroke();
+        c.globalAlpha = 1;
+      }
+    }
+
+    function crackPath(c, cr, k) {
+      const n = Math.max(2, Math.ceil(cr.pts.length * k));
+      c.beginPath();
+      c.moveTo(cr.pts[0][0], cr.pts[0][1]);
+      for (let i = 1; i < n; i++) c.lineTo(cr.pts[i][0], cr.pts[i][1]);
+      c.stroke();
+    }
+
+    return {
+      teaser: 'reality feels thin…',
+      teaserAt: 0.4,
+      teaserEnd: 2.4,
+      flashAt: T_BURST,
+      flashColor: '#ffffff',
+      textAt: 10.6,
+      autoCloseAt: 26,
+
+      init(width, height) {
+        layout(width, height);
+        stars = makeStars(160);
+        buildGlass();
+        const cols = ['255,90,200', '90,200,255', '120,255,160', '255,200,90', '180,110,255'];
+        bubbles = [];
+        for (let i = 0; i < 14; i++) bubbles.push({ a: Math.random() * 6.28, sp: 0.3 + Math.random() * 0.7, r: 12 + Math.random() * 34, col: cols[i % 5] });
+      },
+
+      resize(width, height) { layout(width, height); buildGlass(); },
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = '#000';
+        c.fillRect(0, 0, width, height);
+        c.save();
+        let shake = 0;
+        cracks.forEach(cr => { const d = t - (T_CRACK + cr.delay); if (d >= 0 && d < 0.25) shake = Math.max(shake, 4 * (1 - d / 0.25)); });
+        if (t >= T_SHATTER && t < T_SHATTER + 0.6) shake = 10;
+        if (t >= T_BURST) shake = 14 * Math.max(0, 1 - (t - T_BURST) / 1.2);
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+
+        if (t < T_SHATTER) {
+          // ---- Our reality: stars, then glowing cracks spreading ----
+          c.globalCompositeOperation = 'lighter';
+          drawStars(c, stars, t, width, height, 1);
+          c.lineJoin = 'round';
+          for (const cr of cracks) {
+            const k = prog(t, T_CRACK + cr.delay, T_CRACK + cr.delay + (cr.ring ? 0.3 : 0.9));
+            if (k <= 0) continue;
+            for (const [lw, col, al] of [[7, '#a0c8ff', 0.25], [2, '#ffffff', 0.95]]) {
+              c.lineWidth = lw;
+              c.strokeStyle = col;
+              c.globalAlpha = al;
+              crackPath(c, cr, k);
+            }
+          }
+          c.globalAlpha = 1;
+          glow(c, cx, cy, 30 + prog(t, T_CRACK, T_SHATTER) * 60, '220,230,255', 0.5 * prog(t, T_CRACK, T_SHATTER));
+        } else {
+          // ---- Behind the glass: a swirling rift of every color ----
+          c.globalCompositeOperation = 'lighter';
+          for (let i = 0; i < 6; i++) {
+            const a = t * 0.8 + i * Math.PI / 3;
+            const col = ['255,60,160', '60,160,255', '80,255,160', '255,200,60', '170,80,255', '255,120,80'][i];
+            glow(c, cx + Math.cos(a) * M * 0.12, cy + Math.sin(a) * M * 0.12, M * 0.5, col, 0.25);
+          }
+          glow(c, cx, cy, M * 0.18, '255,255,255', 0.6 + 0.3 * Math.sin(t * 6));
+
+          // ---- Shards drift apart, each showing a different world ----
+          const sep = ease.outCubic(prog(t, T_SHATTER, T_SHATTER + 2.5));
+          const fly = ease.inCubic(prog(t, T_FLY, T_BURST + 0.2));
+          for (const s of shards) {
+            const dist = (s.inner ? 14 : 30) + sep * (s.inner ? 26 : 40) + fly * diag;
+            const ox = Math.cos(s.mid) * dist, oy = Math.sin(s.mid) * dist;
+            const rot = s.spin * (sep + fly * 3);
+            c.save();
+            c.translate(s.cx + ox, s.cy + oy);
+            c.rotate(rot);
+            c.translate(-s.cx, -s.cy);
+            c.beginPath();
+            s.poly.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py)));
+            c.closePath();
+            c.save();
+            c.clip();
+            world(c, s.kind, s, t);
+            c.restore();
+            c.globalCompositeOperation = 'lighter';
+            c.globalAlpha = 0.9;
+            c.strokeStyle = '#ffffff';
+            c.lineWidth = 2;
+            c.stroke();
+            c.restore();
+          }
+
+          // ---- After the burst: bubble universes floating outward ----
+          if (t >= T_BURST) {
+            const k = prog(t, T_BURST, T_BURST + 3);
+            c.globalCompositeOperation = 'lighter';
+            for (const b of bubbles) {
+              const d = M * (0.1 + k * b.sp * 0.9);
+              const x = cx + Math.cos(b.a + t * 0.1) * d, y = cy + Math.sin(b.a + t * 0.1) * d;
+              const r = b.r * (0.5 + k * 0.8);
+              glow(c, x, y, r * 1.6, b.col, 0.35);
+              c.globalAlpha = 0.8;
+              c.strokeStyle = `rgb(${b.col})`;
+              c.lineWidth = 1.5;
+              c.beginPath();
+              c.arc(x, y, r, 0, Math.PI * 2);
+              c.stroke();
+            }
+          }
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.lineJoin = 'miter';
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
+  // ---------- Infinity (1 in 100,000,000, ~12 s): a counter that never stops, an endless tunnel, ∞ drawn in light ----------
+  SCENES.infinity = () => {
+    const T_COUNT = 0.4, T_FREEZE = 4.2, T_TUNNEL = 4.6, T_DRAW = 6.6, T_PEAK = 8.8;
+    let flow = [], stars;
+    let W, H, cx, cy, M;
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; cy = height * 0.42; M = Math.min(width, height); }
+
+    // Point on the ∞ curve (lemniscate), u = 0..2π
+    function lemni(u, a) {
+      const s = Math.sin(u), co = Math.cos(u);
+      const d = 1 + s * s;
+      return [cx + a * co / d, cy + a * s * co / d];
+    }
+
+    function counterText(t) {
+      const k = (t - T_COUNT) * 4.2;             // digits grow quickly
+      if (k < 15) {
+        const v = Math.floor(Math.pow(10, Math.max(0, k)));
+        return v.toLocaleString('en-US');
+      }
+      // Beyond that: an ever-growing blur of digits
+      let s = '';
+      const len = Math.min(48, Math.floor(18 + (k - 15) * 6));
+      for (let i = 0; i < len; i++) s += Math.floor(Math.random() * 10);
+      return s;
+    }
+
+    return {
+      flashAt: T_PEAK,
+      flashColor: '#ffffff',
+      textAt: 12.0,
+      autoCloseAt: 28,
+
+      init(width, height) {
+        layout(width, height);
+        stars = makeStars(120);
+        flow = [];
+        for (let i = 0; i < 360; i++) flow.push({ u: Math.random() * Math.PI * 2, sp: 0.6 + Math.random() * 0.8, off: (Math.random() - 0.5) * 10, s: 1 + Math.random() * 1.8, h: Math.random() });
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = t < T_TUNNEL ? '#000' : 'rgba(0,0,0,0.35)';
+        c.fillRect(0, 0, width, height);
+        c.save();
+
+        // Unstable: the image glitches now and then, more during the build-up
+        let shake = 0;
+        if (t > 1.5 && t < T_FREEZE) shake = prog(t, 1.5, T_FREEZE) * 6;
+        if (t >= T_PEAK) shake = 14 * Math.max(0, 1 - (t - T_PEAK) / 1.4);
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+
+        if (t < T_TUNNEL) {
+          // ---- The counter ----
+          const vis = prog(t, 0, 0.4);
+          const collapse = ease.inCubic(prog(t, T_FREEZE, T_TUNNEL));
+          const txt = t < T_FREEZE ? counterText(t) : counterText(T_FREEZE - 0.01);
+          // Shrink the font as the number gets longer so it always fits
+          const size = Math.max(10, Math.min(64, (width * 0.9) / (txt.length * 0.62))) * (1 - collapse);
+          if (size > 0.5) {
+            c.font = `900 ${size}px system-ui, sans-serif`;
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            const hueShift = prog(t, 2.5, T_FREEZE);
+            // Red/blue copies drift apart: the number is becoming unstable
+            const split = 1 + hueShift * 5;
+            c.globalCompositeOperation = 'lighter';
+            c.globalAlpha = vis * 0.7;
+            c.fillStyle = '#ff3b6b';
+            c.fillText(txt, cx - split, cy);
+            c.fillStyle = '#3bc8ff';
+            c.fillText(txt, cx + split, cy);
+            c.globalAlpha = vis;
+            c.fillStyle = '#ffffff';
+            c.fillText(txt, cx, cy);
+            c.textAlign = 'start';
+            c.textBaseline = 'alphabetic';
+          }
+          if (collapse > 0) {
+            c.globalCompositeOperation = 'lighter';
+            glow(c, cx, cy, 10 + collapse * 40, '255,255,255', collapse);
+          }
+        } else {
+          c.globalCompositeOperation = 'lighter';
+          const tt = t - T_TUNNEL;
+
+          // ---- Endless mirror tunnel of screen-shaped frames rushing toward you ----
+          const N = 16;
+          const speed = 0.35 + prog(tt, 0, 3) * 0.5 - (t >= T_PEAK ? prog(t, T_PEAK, T_PEAK + 1.5) * 0.6 : 0);
+          const phase = (tt * speed) % 1;
+          for (let i = 0; i < N; i++) {
+            const z = (i + phase) / N;               // 0 = far, 1 = near
+            const sc = Math.pow(z, 2.2) * 1.3;
+            const w = width * sc, h = height * sc;
+            const hue = (i * 22 + t * 60) % 360;
+            const dimForTitle = 1 - prog(t, 11.6, 12.6) * 0.6;
+            c.globalAlpha = Math.min(1, z * 1.4) * (1 - Math.max(0, z - 0.85) / 0.15) * 0.7 * dimForTitle;
+            c.strokeStyle = `hsl(${hue},100%,65%)`;
+            c.lineWidth = 1 + z * 3;
+            c.save();
+            c.translate(cx, cy);
+            c.rotate(Math.sin(t * 0.4) * 0.15 + z * 0.3);
+            c.strokeRect(-w / 2, -h / 2, w, h);
+            c.restore();
+          }
+          c.globalAlpha = 1;
+
+          // ---- ∞ drawn in light, then particles flowing along it ----
+          const a = M * 0.42;
+          const drawK = ease.inOut(prog(t, T_DRAW, T_DRAW + 1.8));
+          if (drawK > 0) {
+            const steps = 160;
+            const upto = Math.floor(steps * drawK);
+            c.lineCap = 'round';
+            for (const [lw, al] of [[14, 0.15], [6, 0.4], [2.5, 1]]) {
+              c.lineWidth = lw;
+              for (let i = 0; i < upto; i++) {
+                const u0 = (i / steps) * Math.PI * 2, u1 = ((i + 1) / steps) * Math.PI * 2;
+                const [x0, y0] = lemni(u0, a), [x1, y1] = lemni(u1, a);
+                c.globalAlpha = al;
+                c.strokeStyle = `hsl(${(i / steps * 360 + t * 90) % 360},100%,${lw < 3 ? 85 : 60}%)`;
+                c.beginPath();
+                c.moveTo(x0, y0);
+                c.lineTo(x1, y1);
+                c.stroke();
+              }
+            }
+            c.lineCap = 'butt';
+            // Bright tracing head while drawing
+            if (drawK < 1) {
+              const [hx, hy] = lemni(drawK * Math.PI * 2, a);
+              glow(c, hx, hy, 30, '255,255,255', 1);
+            }
+          }
+          if (drawK >= 1) {
+            const pulse = 1 + Math.sin(t * 3) * 0.05;
+            for (const p of flow) {
+              p.u += dt * p.sp * (t >= T_PEAK ? 1.8 : 1);
+              const [x, y] = lemni(p.u, a * pulse);
+              c.globalAlpha = 0.8;
+              c.fillStyle = `hsl(${(p.h * 360 + t * 120) % 360},100%,75%)`;
+              c.fillRect(x + p.off * Math.sin(p.u * 3), y + p.off * Math.cos(p.u * 2), p.s, p.s);
+            }
+            c.globalAlpha = 1;
+            glow(c, cx, cy, M * 0.6, '255,140,220', 0.15 + 0.1 * Math.sin(t * 2));
+          }
+
+          // Glitch slices: the whole thing is unstable
+          if (Math.random() < 0.08 + (t >= T_PEAK ? 0.05 : 0)) {
+            c.globalAlpha = 0.5;
+            for (let i = 0; i < 3; i++) {
+              c.fillStyle = ['#ff3b6b', '#3bc8ff', '#ffffff'][i];
+              c.fillRect(Math.random() * width * 0.4, Math.random() * height, width * (0.3 + Math.random() * 0.6), 1 + Math.random() * 6);
+            }
+            c.globalAlpha = 1;
+          }
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
   return { setup, has, play, tap, get active() { return running; } };
 })();

@@ -13,7 +13,8 @@ const TIERS = {
   divine:    { label: 'Exotic',    color: '#7ff5ff' },
   cosmic:    { label: 'Exceptional',    color: '#ff8cf0' },
   phenomenal: { label: 'Phenomenal',    color: '#00ffc8' },
-  transcendent: { label: 'Transcendent', color: '#b26bff' }
+  transcendent: { label: 'Transcendent', color: '#b26bff' },
+  unstable:  { label: 'Unstable',       color: '#ff5c8a' }
 };
 
 const AURAS = [
@@ -57,7 +58,12 @@ const AURAS = [
   { id: 'leviathan',    name: 'Leviathan',     chance: 500000,  tier: 'phenomenal' },
   { id: 'bounded',      name: 'Bounded',       chance: 100000,  tier: 'phenomenal' },
   { id: 'virtual',      name: 'Virtual',       chance: 240000,  tier: 'phenomenal' },
-  { id: 'hollowpurple', name: 'Hollow Purple', chance: 1000000, tier: 'transcendent' }
+  { id: 'hollowpurple', name: 'Hollow Purple', chance: 1000000, tier: 'transcendent' },
+
+  // Added in batch 3
+  { id: 'bigbang',      name: 'Big Bang',      chance: 5000000,   tier: 'transcendent' },
+  { id: 'multiverse',   name: 'Multiverse',    chance: 20000000,  tier: 'transcendent' },
+  { id: 'infinity',     name: 'Infinity',      chance: 100000000, tier: 'unstable' }
 ];
 
 // Auras at or above this chance (1 in N) can have a full-screen cutscene.

@@ -18,7 +18,8 @@ const Pity = (() => {
     { tier: 'divine',       at: 2000 },     // Exotic
     { tier: 'cosmic',       at: 20000 },    // Exceptional
     { tier: 'phenomenal',   at: 200000 },   // Phenomenal
-    { tier: 'transcendent', at: 1000000 }   // Transcendent
+    { tier: 'transcendent', at: 1000000 },  // Transcendent
+    { tier: 'unstable',     at: 250000000 } // Unstable
   ];
 
   const order = Object.keys(TIERS);
