@@ -3654,5 +3654,138 @@ const Cutscene = (() => {
     };
   };
 
+
+  // =====================================================================
+  // Scene: Lucky Seven (1 in 7,777): a lucky wheel spins, seven stars
+  // gather, three glowing 7s line up, then the jackpot bursts open.
+  // =====================================================================
+  SCENES.luckyseven = () => {
+    const stars = [];
+    const sparks = [];
+    let cx, cy, M;
+
+    function layout(width, height) {
+      cx = width / 2;
+      cy = height * 0.43;
+      M = Math.min(width, height);
+    }
+
+    return {
+      teaser: 'seven stars align…',
+      teaserAt: 0.7,
+      teaserEnd: 3.1,
+      flashAt: 5.8,
+      flashColor: '#fff4a8',
+      textAt: 7.0,
+      autoCloseAt: 16,
+
+      init(width, height) {
+        layout(width, height);
+        stars.length = 0;
+        sparks.length = 0;
+        for (let i = 0; i < 210; i++) {
+          stars.push({
+            a: Math.random() * Math.PI * 2,
+            r: 0.28 + Math.random() * 0.72,
+            s: 0.6 + Math.random() * 1.8,
+            p: Math.random() * 6.28
+          });
+        }
+        for (let i = 0; i < 80; i++) {
+          sparks.push({
+            a: Math.random() * Math.PI * 2,
+            r: Math.random(),
+            s: 1 + Math.random() * 2.5,
+            p: Math.random() * 6.28
+          });
+        }
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = 'rgba(4, 2, 12, 0.42)';
+        c.fillRect(0, 0, width, height);
+
+        // Purple-gold starfield.
+        c.globalCompositeOperation = 'lighter';
+        for (const s of stars) {
+          const gather = ease.inOut(prog(t, 0.8, 4.8));
+          const r = M * 0.52 * s.r * (1 - gather * 0.82);
+          const a = s.a + t * (0.18 + s.r * 0.12);
+          const x = cx + Math.cos(a) * r;
+          const y = cy + Math.sin(a) * r * 0.72;
+          const vis = 0.25 + 0.55 * prog(t, 0, 1.5);
+          c.globalAlpha = vis * (0.55 + 0.35 * Math.sin(t * 3 + s.p));
+          c.fillStyle = s.r > 0.65 ? '#fff1a8' : '#cda7ff';
+          c.fillRect(x, y, s.s, s.s);
+        }
+        c.globalAlpha = 1;
+
+        // A rotating seven-spoke lucky wheel.
+        const wheelIn = ease.outCubic(prog(t, 1.2, 3.0));
+        const wheelR = M * 0.24 * wheelIn;
+        c.strokeStyle = '#d7a8ff';
+        c.lineWidth = 2;
+        c.globalAlpha = 0.65;
+        c.beginPath();
+        c.arc(cx, cy, wheelR, 0, Math.PI * 2);
+        c.stroke();
+        for (let i = 0; i < 7; i++) {
+          const a = t * 0.8 + i * Math.PI * 2 / 7;
+          c.beginPath();
+          c.moveTo(cx + Math.cos(a) * wheelR * 0.22, cy + Math.sin(a) * wheelR * 0.22);
+          c.lineTo(cx + Math.cos(a) * wheelR, cy + Math.sin(a) * wheelR);
+          c.stroke();
+        }
+        c.globalAlpha = 1;
+
+        // The seven symbols lock into place.
+        const lock = ease.outCubic(prog(t, 3.2, 5.3));
+        const gap = M * 0.14 * (1 - lock);
+        const sevenY = cy + M * 0.05;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = `900 ${Math.min(92, M * 0.17)}px system-ui, sans-serif`;
+        for (let i = -1; i <= 1; i++) {
+          const x = cx + i * (M * 0.13 + gap);
+          c.globalAlpha = 0.35 + lock * 0.65;
+          c.fillStyle = i === 0 ? '#fff7b0' : '#d5a7ff';
+          c.fillText('7', x, sevenY);
+          glow(c, x, sevenY, M * 0.12, i === 0 ? '255,225,120' : '180,110,255', 0.18 + lock * 0.28);
+        }
+        c.textAlign = 'start';
+        c.textBaseline = 'alphabetic';
+
+        // Jackpot burst.
+        if (t >= 5.3) {
+          const burst = ease.outCubic(prog(t, 5.3, 6.8));
+          for (const s of sparks) {
+            const r = M * (0.08 + burst * (0.18 + s.r * 0.65));
+            const a = s.a + t * 0.25;
+            const x = cx + Math.cos(a) * r;
+            const y = cy + Math.sin(a) * r;
+            c.globalAlpha = (1 - prog(t, 7.2, 10.5)) * 0.75;
+            c.fillStyle = s.r > 0.5 ? '#fff0a0' : '#d6a8ff';
+            c.fillRect(x, y, s.s, s.s);
+          }
+          glow(c, cx, cy, M * (0.18 + burst * 0.34), '255,220,120', 0.28 + burst * 0.5);
+        }
+
+        // Keep the lucky glow alive behind the title.
+        if (t > 6.2) {
+          const pulse = 1 + Math.sin(t * 3.2) * 0.06;
+          glow(c, cx, cy, M * 0.36 * pulse, '190,120,255', 0.16);
+          glow(c, cx, cy, M * 0.16 * pulse, '255,235,150', 0.32);
+        }
+
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
   return { setup, has, play, tap, get active() { return running; } };
 })();
