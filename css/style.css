@@ -170,9 +170,30 @@ body {
 .roll-card.revealed.tier-divine .roll-name,
 .roll-card.revealed.tier-cosmic .roll-name { text-shadow: 0 0 18px var(--c); }
 
-.controls { display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 10px; }
+.controls { display: flex; flex-direction: column; gap: 10px; }
+.controls-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .controls .btn { padding-left: 8px; padding-right: 8px; }
 .btn.roll { font-size: 22px; letter-spacing: 3px; padding: 20px 8px; }
+
+/* Active potion effects */
+.effects {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  margin-bottom: 12px;
+}
+.effect-chip {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: var(--c);
+  border: 1px solid var(--c);
+  background: var(--panel);
+  font-variant-numeric: tabular-nums;
+}
 .btn.auto { font-size: 14px; }
 .btn.auto.on { background: #123a2a; border-color: #2fd17a; color: #7dffb5; }
 
@@ -239,6 +260,24 @@ body {
 .inv-tier { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin-top: 3px; }
 .inv-chance { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .inv-count { position: absolute; top: 10px; right: 10px; font-size: 13px; font-weight: 800; }
+
+/* ===== Potions ===== */
+.potion-list { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.potion-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c);
+}
+.potion-info { flex: 1; min-width: 0; }
+.potion-name { font-weight: 800; color: var(--c); }
+.potion-desc { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.potion-count { font-weight: 800; font-size: 14px; }
+.potion-empty { color: var(--muted); text-align: center; padding: 24px 0; }
 
 /* ===== Dev panel ===== */
 .dev-body { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }

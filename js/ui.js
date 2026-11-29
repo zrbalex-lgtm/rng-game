@@ -18,6 +18,11 @@
     btnSwitch: $('#btn-switch'),
     btnDev: $('#btn-dev'),
     btnAuto: $('#btn-auto'),
+    btnPotions: $('#btn-potions'),
+    potModal: $('#modal-potions'),
+    potList: $('#potion-list'),
+    effects: $('#effects'),
+    devPotion: $('#dev-potion'),
     invModal: $('#modal-inventory'),
     invGrid: $('#inv-grid'),
     invProgress: $('#inv-progress'),
@@ -143,6 +148,7 @@
     el.bestAura.textContent = best ? best.name : '—';
     el.bestAura.style.color = best ? TIERS[best.tier].color : '';
     updateAutoBtn();
+    renderEffects();
   }
 
   // ---------- Roll card ----------
@@ -182,11 +188,13 @@
     if (!result) {
       const next = Game.nextAura();
       result = next.aura;
+      renderEffects();
       if (next.pity) lastPity = { tier: next.pity, aura: result.name, roll: Game.data.rolls + 1 };
     }
     const steps = 14;
     let step = 0;
-    let delay = 45;
+    const speed = rollSpeed();
+    let delay = 45 / speed; // speed potions shorten the whole spin
 
     el.card.className = 'roll-card spinning';
 
@@ -221,7 +229,7 @@
       rolling = false;
       el.btnRoll.disabled = false;
       scheduleAuto();
-    }, 250);
+    }, 250 / rollSpeed());
   }
 
   // ---------- Auto roll ----------
@@ -247,7 +255,7 @@
   function scheduleAuto() {
     clearTimeout(autoTimer);
     if (!auto || rolling || Cutscene.active || el.ach.classList.contains('show')) return;
-    autoTimer = setTimeout(() => { if (auto) startRoll(); }, 400);
+    autoTimer = setTimeout(() => { if (auto) startRoll(); }, 400 / rollSpeed());
   }
 
   function setAuto(on) {
@@ -256,6 +264,94 @@
     updateAutoBtn();
     scheduleAuto();
   }
+
+  // ---------- Potions ----------
+
+  function rollSpeed() {
+    return Game.data && typeof Potions !== 'undefined' ? Potions.speed(Game.data) : 1;
+  }
+
+  function renderPotions() {
+    const d = Potions.state(Game.data);
+    el.potList.innerHTML = '';
+    const owned = POTIONS.filter(p => d.potions[p.id] > 0);
+    if (!owned.length) {
+      const empty = document.createElement('div');
+      empty.className = 'potion-empty';
+      empty.textContent = 'You have no potions yet.';
+      el.potList.appendChild(empty);
+      return;
+    }
+    for (const p of owned) {
+      const item = document.createElement('div');
+      item.className = 'potion-item';
+      item.style.setProperty('--c', p.color);
+      const info = document.createElement('div');
+      info.className = 'potion-info';
+      const name = document.createElement('div');
+      name.className = 'potion-name';
+      name.textContent = p.name;
+      const desc = document.createElement('div');
+      desc.className = 'potion-desc';
+      desc.textContent = Potions.describe(p);
+      info.append(name, desc);
+      const count = document.createElement('div');
+      count.className = 'potion-count';
+      count.textContent = `×${d.potions[p.id]}`;
+      const btn = makeBtn('Use', 'btn small primary', () => {
+        if (!Potions.use(Game.data, p.id)) return;
+        Game.persist();
+        toast(p.kind === 'next' ? `${p.name}: next roll ${formatMult(p.mult)} luck` : `${p.name} active: ${Potions.describe(p)}`, p.color);
+        renderPotions();
+        renderEffects();
+      });
+      item.append(info, count, btn);
+      el.potList.appendChild(item);
+    }
+  }
+
+  // Active effect chips above the roll card
+  function renderEffects() {
+    el.effects.innerHTML = '';
+    if (!Game.data || typeof Potions === 'undefined') return;
+    const d = Potions.state(Game.data);
+    const chip = (text, color) => {
+      const c = document.createElement('div');
+      c.className = 'effect-chip';
+      c.style.setProperty('--c', color);
+      c.textContent = text;
+      el.effects.appendChild(c);
+    };
+    for (const e of d.effects) {
+      const p = Potions.get(e.id);
+      const what = e.kind === 'luck' ? 'luck' : 'speed';
+      chip(`${formatMult(e.mult)} ${what} · ${formatTime(e.left)}`, p ? p.color : '#fff');
+    }
+    if (d.pending.length) {
+      const more = d.pending.length > 1 ? ` (+${d.pending.length - 1})` : '';
+      chip(`Next roll ${formatMult(d.pending[0])}${more}`, '#ffd36b');
+    }
+    const luck = Potions.timedLuck(d);
+    if (d.effects.filter(e => e.kind === 'luck').length > 1) chip(`Total luck ${formatMult(+luck.toFixed(2))}`, '#6ee7a8');
+  }
+
+  // Timer for timed potions: only counts while the game screen is open and the page is visible
+  let lastTick = performance.now();
+  let saveAcc = 0;
+  setInterval(() => {
+    const now = performance.now();
+    const ms = now - lastTick;
+    lastTick = now;
+    if (!Game.data || document.hidden || typeof Potions === 'undefined') return;
+    const ended = Potions.tick(Game.data, ms);
+    saveAcc += ms;
+    if (ended.length || saveAcc > 5000) {
+      Game.persist();
+      saveAcc = 0;
+    }
+    ended.forEach(p => p && toast(`${p.name} wore off`, p.color));
+    renderEffects();
+  }, 250);
 
   // ---------- Toasts ----------
 
@@ -401,6 +497,12 @@
       el.btnDev.style.display = 'none';
       return;
     }
+    POTIONS.forEach(p => {
+      const o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = `${p.name} (${Potions.describe(p)})`;
+      el.devPotion.appendChild(o);
+    });
     if (typeof Pity !== 'undefined') {
       Pity.RULES.forEach(r => {
         const o = document.createElement('option');
@@ -424,6 +526,15 @@
       if (act === 'force') {
         closeModal(el.devModal);
         startRoll(getAura(el.devSelect.value));
+      } else if (act === 'potion-give') {
+        const pot = Potions.get(el.devPotion.value);
+        Potions.give(Game.data, pot.id, 1);
+        Game.persist();
+        toast(`Got 1 ${pot.name}`, pot.color);
+      } else if (act === 'potion-all') {
+        POTIONS.forEach(pt => Potions.give(Game.data, pt.id, 5));
+        Game.persist();
+        toast('Got 5 of every potion');
       } else if (act === 'pity-fill') {
         // Sets the counter to one below its limit, so the next normal roll triggers it
         const r = Pity.RULES.find(x => x.tier === el.pityTier.value);
@@ -488,6 +599,7 @@
   el.btnRoll.addEventListener('click', () => startRoll());
   el.btnAuto.addEventListener('click', () => setAuto(!auto));
   el.btnInv.addEventListener('click', () => { renderInventory(); openModal(el.invModal); });
+  el.btnPotions.addEventListener('click', () => { renderPotions(); openModal(el.potModal); });
   el.btnDev.addEventListener('click', () => { renderPity(); openModal(el.devModal); });
   el.btnSwitch.addEventListener('click', () => {
     if (rolling) return;
@@ -499,7 +611,7 @@
   el.achClose.addEventListener('click', hideAchievement);
   el.ach.addEventListener('click', e => { if (e.target === el.ach) hideAchievement(); });
 
-  // Keyboard shortcuts for PC: Space = roll, A = auto, I = inventory, Esc = close.
+  // Keyboard shortcuts for PC: Space = roll, A = auto, I = inventory, P = potions, Esc = close.
   document.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     const inGame = $('#screen-game').classList.contains('active');
@@ -515,6 +627,7 @@
     if (!inGame || anyModalOpen()) return;
     if (e.code === 'Space') { e.preventDefault(); startRoll(); }
     if (e.key === 'i' || e.key === 'I') { renderInventory(); openModal(el.invModal); }
+    if (e.key === 'p' || e.key === 'P') { renderPotions(); openModal(el.potModal); }
     if ((e.key === 'a' || e.key === 'A') && !el.btnAuto.disabled) setAuto(!auto);
   });
 

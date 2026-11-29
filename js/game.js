@@ -56,9 +56,11 @@ const Game = (() => {
 
   // Normal roll for the active account (with the hidden pity guarantee if present).
   function nextAura() {
-    const base = RNG.roll();
-    if (typeof Pity === 'undefined') return { aura: base, pity: null };
-    return Pity.apply(base, data);
+    const luck = typeof Potions !== 'undefined' ? Potions.takeRollLuck(data) : 1;
+    const base = RNG.roll(luck);
+    const res = typeof Pity === 'undefined' ? { aura: base, pity: null } : Pity.apply(base, data);
+    res.luck = luck;
+    return res;
   }
 
   function persist() {
@@ -75,6 +77,9 @@ const Game = (() => {
     data.achievements = {};
     data.best = null;
     data.pity = {};
+    data.potions = {};
+    data.effects = [];
+    data.pending = [];
     persist();
   }
 
