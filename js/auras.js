@@ -45,6 +45,11 @@ const AURAS = [
   { id: 'singularity', name: 'Galaxy',       chance: 16384, tier: 'cosmic' },
 
   // Added in update 3
+  // Added in batch 1
+  { id: 'thunderstorm', name: 'Thunderstorm',  chance: 2500,    tier: 'divine' },
+  { id: 'sakura',       name: 'Sakura',        chance: 5000,    tier: 'cosmic' },
+  { id: 'volcano',      name: 'Volcano',       chance: 8000,    tier: 'cosmic' },
+  { id: 'blackhole',    name: 'Black Hole',    chance: 30000,   tier: 'cosmic' },
   { id: 'nuclear',      name: 'Nuclear',       chance: 48000,   tier: 'cosmic' },
   { id: 'bounded',      name: 'Bounded',       chance: 100000,  tier: 'phenomenal' },
   { id: 'virtual',      name: 'Virtual',       chance: 240000,  tier: 'phenomenal' },

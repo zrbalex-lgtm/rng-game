@@ -718,6 +718,586 @@ const Cutscene = (() => {
   };
 
   // =====================================================================
+  // Batch 1 cutscenes: Thunderstorm, Sakura, Volcano, Black Hole
+  // =====================================================================
+
+  // ---------- Thunderstorm (1 in 2,500, ~4 s): rain, distant flashes, one huge bolt ----------
+  SCENES.thunderstorm = () => {
+    const T_STRIKE = 3.0;
+    const FAR = [1.0, 1.9];   // distant lightning flickers
+    let rain = [], clouds = [], bolt = null, farBolts = [];
+    let W, H, cx, hitY;
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; hitY = height * 0.66; }
+
+    // Jagged bolt from (x, y0) down to (x2, y1), with a few side branches
+    function makeBolt(x, y0, x2, y1, spread) {
+      const pts = [[x, y0]];
+      const n = 14;
+      for (let i = 1; i < n; i++) {
+        const k = i / n;
+        pts.push([x + (x2 - x) * k + (Math.random() - 0.5) * spread, y0 + (y1 - y0) * k]);
+      }
+      pts.push([x2, y1]);
+      const branches = [];
+      for (let b = 0; b < 3; b++) {
+        const start = pts[3 + Math.floor(Math.random() * (n - 6))];
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        const br = [start];
+        for (let i = 1; i < 5; i++) {
+          const last = br[br.length - 1];
+          br.push([last[0] + dir * (10 + Math.random() * 18), last[1] + 12 + Math.random() * 16]);
+        }
+        branches.push(br);
+      }
+      return { pts, branches };
+    }
+
+    function strokePath(c, pts) {
+      c.beginPath();
+      c.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+      c.stroke();
+    }
+
+    return {
+      teaser: 'a storm is coming…',
+      teaserAt: 0.3,
+      teaserEnd: 2.3,
+      flashAt: T_STRIKE,
+      flashColor: '#dfe8ff',
+      textAt: 3.8,
+      autoCloseAt: 15,
+
+      init(width, height) {
+        layout(width, height);
+        rain = [];
+        for (let i = 0; i < 220; i++) rain.push({ x: Math.random() * 1.2 - 0.1, y: Math.random(), v: 0.9 + Math.random() * 0.6, l: 8 + Math.random() * 12 });
+        clouds = [];
+        for (let i = 0; i < 14; i++) clouds.push({ x: Math.random(), y: 0.02 + Math.random() * 0.16, r: 0.18 + Math.random() * 0.2, v: 0.004 + Math.random() * 0.008 });
+        farBolts = FAR.map((t, i) => {
+          const x = width * (i === 0 ? 0.22 : 0.8);
+          return makeBolt(x, height * 0.12, x + (Math.random() - 0.5) * 40, height * 0.42, 22);
+        });
+        bolt = null;
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        // Brightness of the sky from lightning
+        let lit = 0;
+        FAR.forEach(ft => { const d = t - ft; if (d >= 0 && d < 0.35) lit = Math.max(lit, 0.35 * (1 - d / 0.35) * (d < 0.08 || d > 0.15 ? 1 : 0.3)); });
+        const sd = t - T_STRIKE;
+        if (sd >= 0) lit = Math.max(lit, 0.6 * Math.max(0, 1 - sd / 0.9));
+
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        const sky = c.createLinearGradient(0, 0, 0, height);
+        sky.addColorStop(0, `rgb(${Math.round(14 + lit * 120)},${Math.round(17 + lit * 130)},${Math.round(28 + lit * 160)})`);
+        sky.addColorStop(1, '#020306');
+        c.fillStyle = sky;
+        c.fillRect(0, 0, width, height);
+
+        c.save();
+        const shake = sd >= 0 ? 10 * Math.max(0, 1 - sd / 0.6) : 0;
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+
+        // Dark clouds drifting at the top, lit from below during flashes
+        for (const cl of clouds) {
+          cl.x += cl.v * dt;
+          if (cl.x > 1.3) cl.x = -0.3;
+          c.fillStyle = `rgb(${Math.round(24 + lit * 140)},${Math.round(28 + lit * 145)},${Math.round(40 + lit * 160)})`;
+          c.beginPath();
+          c.ellipse(cl.x * width, cl.y * height, cl.r * width, cl.r * width * 0.45, 0, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        c.globalCompositeOperation = 'lighter';
+
+        // Distant bolts
+        FAR.forEach((ft, i) => {
+          const d = t - ft;
+          if (d < 0 || d > 0.3) return;
+          c.globalAlpha = 0.7 * (1 - d / 0.3);
+          c.strokeStyle = '#cfe0ff';
+          c.lineWidth = 1.5;
+          strokePath(c, farBolts[i].pts);
+        });
+
+        // The big strike
+        if (sd >= 0) {
+          if (!bolt || (sd < 0.5 && Math.random() < 0.25)) bolt = makeBolt(cx + (Math.random() - 0.5) * 30, -10, cx, hitY, 46);
+          const fade = sd < 0.6 ? 1 : Math.max(0, 1 - (sd - 0.6) / 1.2);
+          const flicker = sd < 0.6 ? (Math.random() < 0.8 ? 1 : 0.4) : (0.5 + 0.5 * Math.random());
+          const a = fade * flicker;
+          if (a > 0.02) {
+            for (const [lw, col, al] of [[14, '#6f8fff', 0.25], [6, '#b9ccff', 0.6], [2.5, '#ffffff', 1]]) {
+              c.globalAlpha = a * al;
+              c.strokeStyle = col;
+              c.lineWidth = lw;
+              c.lineJoin = 'round';
+              strokePath(c, bolt.pts);
+              c.lineWidth = lw * 0.5;
+              bolt.branches.forEach(b => strokePath(c, b));
+            }
+            c.globalAlpha = 1;
+            glow(c, cx, hitY, 90 + (1 - fade) * 60, '170,200,255', 0.8 * a);
+          }
+          // Glowing impact spot stays a little
+          glow(c, cx, hitY, 40, '200,220,255', 0.5 * Math.max(0, 1 - sd / 3));
+        }
+
+        // Rain (one path for all drops)
+        c.globalAlpha = 0.35 + lit * 0.4;
+        c.strokeStyle = '#9fb4d8';
+        c.lineWidth = 1;
+        c.beginPath();
+        for (const r of rain) {
+          r.y += r.v * dt * 1.4;
+          if (r.y > 1.05) { r.y = -0.05; r.x = Math.random() * 1.2 - 0.1; }
+          const x = r.x * width, y = r.y * height;
+          c.moveTo(x, y);
+          c.lineTo(x - r.l * 0.25, y + r.l);
+        }
+        c.stroke();
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.lineJoin = 'miter';
+      }
+    };
+  };
+
+  // ---------- Sakura (1 in 5,000, ~5 s): blossom tree at dusk, a gust swirls the petals ----------
+  SCENES.sakura = () => {
+    const T_GUST = 2.8;
+    const T_BURST = 4.4;
+    let petals = [], blossoms = [], branches = [], stars;
+    let W, H, cx, cy, baseY;
+
+    function layout(width, height) {
+      W = width; H = height; cx = width / 2; cy = height * 0.6; baseY = height * 0.78; // cy = swirl center, in front of the trunk
+    }
+
+    // Simple recursive tree, stored as line segments + blossom spots (in fractions of width/height)
+    function growTree() {
+      branches = [];
+      blossoms = [];
+      (function grow(x, y, ang, len, depth) {
+        const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+        branches.push({ x, y, x2, y2, w: Math.max(1, depth * 2.2) });
+        if (depth <= 3) {
+          // Blossoms on the outer branches too, so the crown looks full instead of an arch
+          for (let i = 0; i < (depth <= 1 ? 3 : 2); i++) blossoms.push({ x: x2 + (Math.random() - 0.5) * 0.05, y: y2 + (Math.random() - 0.5) * 0.04, r: 0.03 + Math.random() * 0.035, p: Math.random() });
+          if (depth <= 1) return;
+        }
+        grow(x2, y2, ang - 0.35 - Math.random() * 0.25, len * 0.72, depth - 1);
+        grow(x2, y2, ang + 0.35 + Math.random() * 0.25, len * 0.72, depth - 1);
+      })(0.5, 0.78, -Math.PI / 2, 0.16, 6);
+    }
+
+    return {
+      teaser: 'a soft wind is blowing…',
+      teaserAt: 0.3,
+      teaserEnd: 2.6,
+      flashAt: T_BURST,
+      flashColor: '#ffd6ea',
+      textAt: 5.1,
+      autoCloseAt: 16,
+
+      init(width, height) {
+        layout(width, height);
+        growTree();
+        stars = makeStars(80);
+        petals = [];
+        for (let i = 0; i < 190; i++) {
+          const b = blossoms[Math.floor(Math.random() * blossoms.length)];
+          petals.push({
+            x: b.x * width, y: b.y * height - Math.random() * height * 0.3,
+            vx: 10 + Math.random() * 25, vy: 25 + Math.random() * 35,
+            rot: Math.random() * 6.28, spin: (Math.random() - 0.5) * 6,
+            orbit: 25 + Math.random() * Math.min(width, height) * 0.22, th: Math.random() * 6.28,
+            s: 3 + Math.random() * 3, delay: Math.random() * 1.2,
+            col: Math.random() < 0.5 ? '#ffc4dd' : '#ff9cc8'
+          });
+        }
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        const sky = c.createLinearGradient(0, 0, 0, height);
+        sky.addColorStop(0, '#0d0a24');
+        sky.addColorStop(0.6, '#3b1e4a');
+        sky.addColorStop(1, '#6b2f55');
+        c.fillStyle = sky;
+        c.fillRect(0, 0, width, height);
+
+        c.globalCompositeOperation = 'lighter';
+        drawStars(c, stars, t, width, height * 0.6, 0.8);
+        glow(c, width * 0.8, height * 0.14, 50, '255,230,240', 0.5 * prog(t, 0.2, 1.2)); // moon
+        c.globalCompositeOperation = 'source-over';
+
+        // Ground hill and tree silhouette
+        c.fillStyle = '#12081a';
+        c.beginPath();
+        c.ellipse(cx, height * 0.98, width * 0.9, height * 0.22, 0, Math.PI, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = '#1a0d22';
+        c.lineCap = 'round';
+        for (const b of branches) {
+          c.lineWidth = b.w;
+          c.beginPath();
+          c.moveTo(b.x * width, b.y * height);
+          c.lineTo(b.x2 * width, b.y2 * height);
+          c.stroke();
+        }
+        c.lineCap = 'butt';
+
+        // Blossom clouds (sway in the wind, thin out after the gust)
+        const sway = Math.sin(t * 1.2) * 3 + (t > T_GUST ? Math.sin(t * 6) * 4 * (1 - prog(t, T_GUST + 1, T_GUST + 2)) : 0);
+        const bloom = 1 - prog(t, T_GUST, T_BURST) * 0.6;
+        for (const bl of blossoms) {
+          c.globalAlpha = 0.55 * bloom * prog(t, bl.p * 0.8, bl.p * 0.8 + 0.6);
+          c.fillStyle = bl.p < 0.5 ? '#ff9cc8' : '#ffc4dd';
+          c.beginPath();
+          c.arc(bl.x * width + sway, bl.y * height, bl.r * width, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        // Petals: drift down, then the gust pulls them into a swirl, then they burst outward
+        const gust = ease.inOut(prog(t, T_GUST, T_GUST + 0.6));
+        const burst = ease.outCubic(prog(t, T_BURST, T_BURST + 1.2));
+        for (const p of petals) {
+          if (t < p.delay) continue;
+          p.x += p.vx * dt + Math.sin(t * 2 + p.th) * 15 * dt;
+          p.y += p.vy * dt;
+          if (p.y > height + 10 && t < T_GUST) { p.y = -10; p.x = Math.random() * width; }
+          p.th += dt * (1 + gust * 2.4);
+          p.rot += p.spin * dt;
+          let x = p.x, y = p.y;
+          if (gust > 0) {
+            const r = p.orbit * (1 + burst * 1.6);
+            const ox = cx + Math.cos(p.th) * r, oy = cy + Math.sin(p.th) * r * 0.75;
+            x = p.x + (ox - p.x) * gust;
+            y = p.y + (oy - p.y) * gust;
+          }
+          c.globalAlpha = 0.9 * (1 - burst * 0.5);
+          c.fillStyle = p.col;
+          const ps = p.s * (1 + gust * 0.5);
+          c.save();
+          c.translate(x, y);
+          c.rotate(p.rot);
+          c.beginPath();
+          c.ellipse(0, 0, ps, ps * 0.55, 0, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+
+        if (gust > 0) {
+          c.globalCompositeOperation = 'lighter';
+          glow(c, cx, cy, 120 * (1 + burst), '255,150,200', 0.25 * gust * (1 - burst * 0.6));
+        }
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
+  // ---------- Volcano (1 in 8,000, ~6 s): rumbling, glowing cracks, eruption with lava and ash ----------
+  SCENES.volcano = () => {
+    const T_ERUPT = 4.0;
+    let cracks = [], lava = [], ash = [], rocks = [], stars;
+    let W, H, cx, peakY, baseY, craterW;
+
+    function layout(width, height) {
+      W = width; H = height; cx = width / 2; peakY = height * 0.46; baseY = height * 0.82; craterW = width * 0.09;
+    }
+
+    function slopeX(side, y) {
+      // x on the mountain's slope at height y (side -1 = left, 1 = right)
+      const k = (y - peakY) / (baseY - peakY);
+      return cx + side * (craterW + k * W * 0.55);
+    }
+
+    function spawnLava(p) {
+      p.x = cx + (Math.random() - 0.5) * craterW * 1.4;
+      p.y = peakY;
+      p.vx = (Math.random() - 0.5) * 180;
+      p.vy = -(220 + Math.random() * 300);
+      p.life = 0;
+      p.s = 1.5 + Math.random() * 2.5;
+    }
+
+    return {
+      teaser: 'the ground is shaking…',
+      teaserAt: 0.3,
+      teaserEnd: 2.8,
+      flashAt: T_ERUPT,
+      flashColor: '#ffb070',
+      textAt: 6.0,
+      autoCloseAt: 18,
+
+      init(width, height) {
+        layout(width, height);
+        stars = makeStars(70);
+        cracks = [];
+        for (let i = 0; i < 7; i++) {
+          const side = i % 2 ? 1 : -1;
+          const pts = [];
+          let y = peakY + 4;
+          let off = (Math.random() * 0.6 + 0.1);
+          while (y < baseY) {
+            const k = (y - peakY) / (baseY - peakY);
+            const x = cx + side * (craterW * off + k * W * 0.55 * off * (0.5 + Math.random() * 0.5));
+            pts.push([x + (Math.random() - 0.5) * 8, y]);
+            y += 12 + Math.random() * 14;
+          }
+          cracks.push({ pts, delay: Math.random() * 1.6 });
+        }
+        lava = [];
+        for (let i = 0; i < 160; i++) { const p = {}; spawnLava(p); p.life = -Math.random() * 1.5; lava.push(p); }
+        ash = [];
+        for (let i = 0; i < 26; i++) ash.push({ x: (Math.random() - 0.5) * 0.3, v: 30 + Math.random() * 40, y: Math.random(), s: Math.random() });
+        rocks = [];
+        for (let i = 0; i < 6; i++) rocks.push({ vx: (Math.random() - 0.5) * 260, vy: -(380 + Math.random() * 200), x: 0, y: 0 });
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        const rumble = prog(t, 0.5, T_ERUPT);
+        const ed = t - T_ERUPT;
+        let shake = rumble * 5;
+        if (ed >= 0) shake = 12 * Math.max(0, 1 - ed / 1.2) + 2;
+
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        const glowSky = ed >= 0 ? 0.6 + 0.4 * Math.sin(t * 3) * 0.3 : rumble * 0.25;
+        const sky = c.createLinearGradient(0, 0, 0, baseY);
+        sky.addColorStop(0, '#07040a');
+        sky.addColorStop(1, `rgb(${Math.round(40 + glowSky * 140)},${Math.round(10 + glowSky * 40)},${Math.round(8 + glowSky * 10)})`);
+        c.fillStyle = sky;
+        c.fillRect(0, 0, width, height);
+
+        c.save();
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake);
+
+        c.globalCompositeOperation = 'lighter';
+        drawStars(c, stars, t, width, height * 0.45, 0.6 * (1 - prog(ed, 0, 2)));
+
+        // Ash clouds rising after the eruption
+        if (ed >= 0) {
+          for (const a of ash) {
+            a.y = (a.y + a.v * dt / height) % 1;
+            const y = peakY - a.y * peakY * 1.1;
+            const x = cx + a.x * width * (0.5 + a.y * 2);
+            glow(c, x, y, width * (0.08 + a.y * 0.12) * (0.6 + a.s * 0.4), '90,60,55', 0.35 * prog(ed, 0, 1));
+          }
+        }
+
+        // Crater glow
+        glow(c, cx, peakY, craterW * (2 + rumble * 2 + (ed >= 0 ? 3 : 0)), '255,110,30', 0.25 + rumble * 0.4);
+
+        // Mountain
+        c.globalCompositeOperation = 'source-over';
+        c.fillStyle = '#120808';
+        c.beginPath();
+        c.moveTo(slopeX(-1, baseY) - 40, baseY);
+        c.lineTo(cx - craterW, peakY);
+        c.lineTo(cx + craterW, peakY);
+        c.lineTo(slopeX(1, baseY) + 40, baseY);
+        c.lineTo(width + 20, height + 20);
+        c.lineTo(-20, height + 20);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#090404';
+        c.fillRect(-20, baseY, width + 40, height - baseY + 20);
+
+        c.globalCompositeOperation = 'lighter';
+        // Glowing cracks, turning into lava rivers after the eruption
+        cracks.forEach(cr => {
+          const k = prog(t, 1.0 + cr.delay, 2.2 + cr.delay);
+          if (k <= 0) return;
+          const n = Math.max(2, Math.floor(cr.pts.length * (ed >= 0 ? 1 : k)));
+          const river = ed >= 0 ? ease.outCubic(prog(ed, 0.3, 2)) : 0;
+          c.strokeStyle = river > 0 ? '#ff7a1a' : '#ff5a10';
+          c.lineWidth = 1.5 + river * 3.5;
+          c.globalAlpha = (0.5 + 0.4 * Math.sin(t * 8 + cr.delay * 5)) * k;
+          c.beginPath();
+          c.moveTo(cr.pts[0][0], cr.pts[0][1]);
+          for (let i = 1; i < n; i++) c.lineTo(cr.pts[i][0], cr.pts[i][1]);
+          c.stroke();
+        });
+        c.globalAlpha = 1;
+
+        // Lava fountain
+        if (ed >= 0) {
+          for (const p of lava) {
+            p.life += dt;
+            if (p.life < 0) continue;
+            p.vy += 420 * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            if (p.y > baseY || p.life > 3) spawnLava(p);
+            const hot = Math.max(0, 1 - p.life / 1.6);
+            c.globalAlpha = 0.9;
+            c.fillStyle = hot > 0.5 ? '#ffd27a' : hot > 0.2 ? '#ff8a2a' : '#d6401a';
+            c.fillRect(p.x, p.y, p.s, p.s);
+          }
+          // Big glowing rocks with short trails
+          for (const r of rocks) {
+            const tt = ed;
+            const x = cx + r.vx * tt, y = peakY + r.vy * tt + 210 * tt * tt;
+            if (y > baseY) continue;
+            c.globalAlpha = 1;
+            glow(c, x, y, 14, '255,150,60', 0.8);
+            c.fillStyle = '#ffe0a0';
+            c.fillRect(x - 2, y - 2, 4, 4);
+          }
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
+  // ---------- Black Hole (1 in 30,000, ~8 s): stars bend, a glowing disk forms, everything falls in ----------
+  SCENES.blackhole = () => {
+    const T_HOLE = 1.2;     // the dark circle appears
+    const T_DISK = 2.4;     // accretion disk forms
+    const T_FALL = 5.2;     // everything spirals in
+    const T_GONE = 7.0;     // only the dark remains, a ripple goes out
+    let stars = [], disk = [];
+    let W, H, cx, cy, rh, M;
+
+    function layout(width, height) {
+      W = width; H = height; cx = width / 2; cy = height * 0.42; M = Math.min(width, height); rh = M * 0.15;
+    }
+
+    return {
+      teaser: 'the stars are bending…',
+      teaserAt: 0.4,
+      teaserEnd: 2.6,
+      textAt: 7.8,
+      autoCloseAt: 22,
+
+      init(width, height) {
+        layout(width, height);
+        stars = [];
+        for (let i = 0; i < 450; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const d = 30 + Math.random() * Math.hypot(width, height) * 0.6;
+          stars.push({ a, d, s: 0.8 + Math.random() * 1.6, p: Math.random() * 6.28 });
+        }
+        disk = [];
+        for (let i = 0; i < 520; i++) {
+          const r = 1.4 + Math.pow(Math.random(), 0.7) * 2.4; // in units of rh
+          disk.push({ a: Math.random() * Math.PI * 2, r, s: 1.2 + Math.random() * 2, hot: Math.random() });
+        }
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        const hole = ease.outCubic(prog(t, T_HOLE, T_HOLE + 1.4));
+        const r0 = rh * hole;
+        const fall = ease.inCubic(prog(t, T_FALL, T_GONE));
+        const gone = t >= T_GONE;
+
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = 'rgba(0,0,0,0.5)';
+        c.fillRect(0, 0, width, height);
+        c.globalCompositeOperation = 'lighter';
+
+        // Stars: bent outward around the hole (lensing), then dragged into a spiral
+        c.fillStyle = '#e8ecff';
+        for (const s of stars) {
+          const spin = (prog(t, 2.6, T_GONE) * 2 + fall * 3) * (60 / (s.d + 40));
+          s.a += spin * dt * 3;
+          s.d = Math.max(0, s.d - (fall * 260 + prog(t, 3.2, T_FALL) * 12) * dt * (120 / (s.d + 60)));
+          if (s.d < r0 * 0.9 && hole > 0.5) continue;
+          const lens = r0 > 0 ? (r0 * r0 * 1.2) / Math.max(s.d, 1) : 0;
+          const d = s.d + lens;
+          const vis = prog(t, 0, 1) * (gone ? 0.2 : 1);
+          c.globalAlpha = vis * (0.6 + 0.3 * Math.sin(t * 2 + s.p));
+          c.fillRect(cx + Math.cos(s.a) * d, cy + Math.sin(s.a) * d, s.s, s.s);
+        }
+
+        // Accretion disk: back half first, then the hole, then the front half
+        const diskVis = prog(t, T_DISK, T_DISK + 1.4) * (1 - prog(t, T_GONE - 0.6, T_GONE));
+        const drawDisk = front => {
+          if (diskVis <= 0) return;
+          for (const p of disk) {
+            const r = p.r * rh * (1 - fall * 0.85);
+            if (front === null) {
+              p.a += dt * (2.2 / Math.sqrt(p.r)) * (1 + fall * 4);
+              continue;
+            }
+            const isFront = Math.sin(p.a) > 0;
+            if (isFront !== front) continue;
+            const x = cx + Math.cos(p.a) * r, y = cy + Math.sin(p.a) * r * 0.28;
+            c.globalAlpha = diskVis * (0.75 + 0.25 * (1 - (p.r - 1.4) / 2.4));
+            c.fillStyle = p.hot > 0.7 ? '#fff4d6' : p.hot > 0.3 ? '#ffb45a' : '#ff6a2a';
+            c.fillRect(x, y, p.s, p.s);
+          }
+        };
+        drawDisk(null); // advance angles
+        drawDisk(false);
+        if (diskVis > 0) {
+          // Light from the back of the disk bent over the top of the hole
+          c.globalAlpha = diskVis * 0.7;
+          c.strokeStyle = '#ffcf8a';
+          c.lineWidth = 5;
+          c.beginPath();
+          c.ellipse(cx, cy, r0 * 1.35 * (1 - fall * 0.6), r0 * 1.1 * (1 - fall * 0.6), 0, Math.PI, Math.PI * 2);
+          c.stroke();
+          glow(c, cx, cy, rh * 4.2, '255,150,70', 0.32 * diskVis);
+          glow(c, cx, cy, rh * 2, '255,210,150', 0.25 * diskVis);
+        }
+
+        // The hole itself, with a thin bright photon ring
+        if (r0 > 0) {
+          c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = 1;
+          c.fillStyle = '#000';
+          c.beginPath();
+          c.arc(cx, cy, r0, 0, Math.PI * 2);
+          c.fill();
+          c.globalCompositeOperation = 'lighter';
+          c.globalAlpha = 0.9 * hole;
+          c.strokeStyle = '#ffe2b0';
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.arc(cx, cy, r0 * 1.04, 0, Math.PI * 2);
+          c.stroke();
+        }
+        drawDisk(true);
+
+        // After everything has fallen in: a ripple goes out through space
+        if (gone) {
+          const k = prog(t, T_GONE, T_GONE + 1.8);
+          c.globalAlpha = (1 - k) * 0.6;
+          c.strokeStyle = '#ffd6a0';
+          c.lineWidth = 2;
+          c.beginPath();
+          c.arc(cx, cy, r0 + k * M * 0.9, 0, Math.PI * 2);
+          c.stroke();
+          glow(c, cx, cy, r0 * 1.6, '255,190,120', 0.3 * (0.6 + 0.4 * Math.sin(t * 2)));
+        }
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
+  // =====================================================================
   // Scene: Comet (1 in 6,000)
   // Black screen -> stars -> a comet streaks in from the corner toward
   // the viewer -> it bursts in the center -> glittering debris drifts.
