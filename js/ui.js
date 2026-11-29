@@ -194,6 +194,8 @@
     const steps = 14;
     let step = 0;
     const speed = rollSpeed();
+    // Spin names follow timed luck only (not a waiting next-roll drop)
+    const spinLuck = Game.data && typeof Potions !== 'undefined' ? Potions.timedLuck(Game.data) : 1;
     let delay = 45 / speed; // speed potions shorten the whole spin
 
     el.card.className = 'roll-card spinning';
@@ -205,7 +207,7 @@
         else reveal(result);
         return;
       }
-      paint(RNG.randomDisplay(), false);
+      paint(RNG.randomDisplay(spinLuck), false);
       pulse();
       delay *= 1.13;
       setTimeout(tick, delay);
