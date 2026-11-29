@@ -17,6 +17,7 @@ const Pity = (() => {
     { tier: 'secret',       at: 800 },      // Elusive
     { tier: 'divine',       at: 2000 },     // Exotic
     { tier: 'cosmic',       at: 20000 },    // Exceptional
+    { tier: 'phenomenal',   at: 200000 },   // Phenomenal
     { tier: 'transcendent', at: 1000000 }   // Transcendent
   ];
 

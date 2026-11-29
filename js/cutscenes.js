@@ -1105,6 +1105,223 @@ const Cutscene = (() => {
   };
 
   // =====================================================================
+  // Scene: Nuclear (1 in 48,000)
+  // Red alert with a spinning radiation sign and a 3-2-1 countdown ->
+  // blinding flash -> a fireball rises from the ground into a glowing
+  // mushroom cloud, a shockwave rolls out and the sky burns orange.
+  // =====================================================================
+  SCENES.nuclear = () => {
+    const T_FLASH = 3.1;
+    const COUNT = [{ at: 1.0, n: '3' }, { at: 1.7, n: '2' }, { at: 2.4, n: '1' }];
+    let cap = [], stem = [], dust = [];
+    let W, H, cx, ground, diag;
+
+    function layout(width, height) {
+      W = width;
+      H = height;
+      cx = width / 2;
+      ground = height * 0.7;
+      diag = Math.hypot(width, height);
+    }
+
+    // Color of hot smoke cooling down over time: bright yellow -> orange -> dull red-brown.
+    // Rounded to 20 steps so each color's puff image is made only once.
+    function heatColor(cool, hot) {
+      const k = Math.round(clamp(cool - hot * 0.35, 0, 1) * 20) / 20;
+      const r = 255 - k * 120, g = 220 - k * 160, b = 120 - k * 80;
+      return `${Math.round(r)},${Math.round(g)},${Math.round(b)}`;
+    }
+
+    // Pre-rendered soft puff images per color: drawImage is much cheaper than a new gradient per puff
+    const puffCache = {};
+    function puff(c, x, y, radius, color, alpha) {
+      let img = puffCache[color];
+      if (!img) {
+        img = document.createElement('canvas');
+        img.width = img.height = 64;
+        const g = img.getContext('2d');
+        const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0, `rgba(${color},1)`);
+        gr.addColorStop(0.35, `rgba(${color},0.35)`);
+        gr.addColorStop(1, `rgba(${color},0)`);
+        g.fillStyle = gr;
+        g.fillRect(0, 0, 64, 64);
+        puffCache[color] = img;
+      }
+      c.globalAlpha = alpha;
+      c.drawImage(img, x - radius, y - radius, radius * 2, radius * 2);
+    }
+
+    function radiationSign(c, x, y, r, rot, alpha) {
+      c.globalAlpha = alpha;
+      c.fillStyle = '#ffd400';
+      for (let i = 0; i < 3; i++) {
+        const a0 = rot + i * (Math.PI * 2 / 3) - Math.PI / 6;
+        c.beginPath();
+        c.arc(x, y, r, a0, a0 + Math.PI / 3);
+        c.arc(x, y, r * 0.3, a0 + Math.PI / 3, a0, true);
+        c.closePath();
+        c.fill();
+      }
+      c.beginPath();
+      c.arc(x, y, r * 0.18, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    return {
+      flashAt: T_FLASH,
+      flashColor: '#fff6d8',
+      textAt: 7.4,
+      autoCloseAt: 22,
+
+      init(width, height) {
+        layout(width, height);
+        cap = [];
+        for (let i = 0; i < 40; i++) {
+          cap.push({ th: Math.random() * Math.PI * 2, ph: Math.random() * Math.PI * 2, u: Math.random(), s: Math.random(), sp: 0.15 + Math.random() * 0.25 });
+        }
+        stem = [];
+        for (let i = 0; i < 28; i++) stem.push({ v: Math.random(), ph: Math.random() * 6.28, s: Math.random() });
+        dust = [];
+        for (let i = 0; i < 16; i++) dust.push({ side: i % 2 ? 1 : -1, f: Math.random(), s: Math.random() });
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.save();
+
+        if (t < T_FLASH) {
+          // ---- Red alert + countdown ----
+          c.fillStyle = '#000';
+          c.fillRect(0, 0, width, height);
+          const beat = Math.max(0, Math.sin((t - 0.3) * Math.PI / 0.6));
+          const vg = c.createRadialGradient(cx, height / 2, height * 0.25, cx, height / 2, height * 0.75);
+          vg.addColorStop(0, 'rgba(255,0,0,0)');
+          vg.addColorStop(1, `rgba(255,20,20,${0.15 + beat * 0.45})`);
+          c.fillStyle = vg;
+          c.fillRect(0, 0, width, height);
+
+          c.globalCompositeOperation = 'lighter';
+          const sx = cx, sy = height * 0.38, sr = Math.min(width, height) * 0.16;
+          const vis = prog(t, 0.2, 0.8);
+          glow(c, sx, sy, sr * 2, '255,200,0', 0.25 * vis * (0.6 + beat * 0.4));
+          c.globalCompositeOperation = 'source-over';
+          radiationSign(c, sx, sy, sr, t * 0.8, vis);
+
+          // Countdown numbers pop in
+          for (const cd of COUNT) {
+            const k = prog(t, cd.at, cd.at + 0.6);
+            if (k <= 0 || k >= 1) continue;
+            const pop = 1 + (1 - ease.outCubic(prog(t, cd.at, cd.at + 0.15))) * 0.6;
+            c.globalAlpha = 1 - ease.inQuad(k);
+            c.fillStyle = '#ff4040';
+            c.font = `900 ${Math.round(70 * pop)}px system-ui, sans-serif`;
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText(cd.n, cx, height * 0.64);
+          }
+          c.textAlign = 'start';
+          c.textBaseline = 'alphabetic';
+        } else {
+          // ---- Explosion ----
+          const tt = t - T_FLASH;
+          const shake = 12 * (1 - prog(tt, 0, 1.6));
+          if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+
+          // Burning sky, slowly darkening
+          const heat = 1 - prog(tt, 0, 4.5) * 0.65;
+          const sky = c.createLinearGradient(0, 0, 0, ground);
+          sky.addColorStop(0, '#120604');
+          sky.addColorStop(0.55, `rgb(${Math.round(120 * heat)},${Math.round(35 * heat)},${Math.round(12 * heat)})`);
+          sky.addColorStop(1, `rgb(${Math.round(255 * heat)},${Math.round(130 * heat)},${Math.round(50 * heat)})`);
+          c.fillStyle = sky;
+          c.fillRect(-20, -20, width + 40, ground + 20);
+
+          const rise = ease.outCubic(prog(tt, 0, 3.2));
+          const capY = ground - (ground - height * 0.28) * rise;
+          const capRx = width * (0.12 + 0.24 * rise);
+          const capRy = capRx * 0.5;
+          const cool = prog(tt, 0.6, 5);
+
+          c.globalCompositeOperation = 'lighter';
+
+          // Stem: puffs rising from the ground up into the cap
+          for (const p of stem) {
+            p.v = (p.v + dt * 0.3) % 1;
+            const y = ground - (ground - capY) * p.v;
+            const x = cx + Math.sin(p.v * 9 + p.ph + t) * width * 0.015;
+            const size = width * (0.13 - 0.04 * p.v) * (0.7 + 0.3 * p.s) * Math.min(1, rise * 2);
+            puff(c, x, y, size, heatColor(cool, 0.2), 0.55);
+          }
+
+          // Cap: puffs rolling around a ring (a glowing toroidal cloud)
+          for (const p of cap) {
+            p.ph += dt * (1.2 + p.sp);
+            p.th += dt * p.sp * 0.3;
+            const x = cx + Math.cos(p.th) * capRx * (0.45 + 0.55 * p.u);
+            const y = capY + Math.sin(p.th) * capRy * 0.35 + Math.sin(p.ph) * capRy * 0.5;
+            const size = capRx * (0.3 + 0.22 * p.s);
+            puff(c, x, y, size, heatColor(cool, 1 - p.u), 0.6);
+          }
+          // Hot core of the cap
+          glow(c, cx, capY, capRx * 0.8, '255,240,190', 0.5 * (1 - cool * 0.7));
+
+          // Fireball at the ground right after the flash
+          const fb = 1 - prog(tt, 0, 1.5);
+          if (fb > 0) glow(c, cx, ground - 10, width * 0.5 * (0.5 + (1 - fb)), '255,250,220', fb);
+
+          // Dust rolling out along the ground
+          const spread = ease.outCubic(prog(tt, 0.1, 3.5));
+          for (const d of dust) {
+            const x = cx + d.side * width * 0.65 * spread * (0.3 + 0.7 * d.f);
+            puff(c, x, ground - 6, width * (0.07 + 0.05 * d.s), heatColor(cool, 0.4), 0.45 * spread);
+          }
+
+          // Shockwave: flat ring on the ground + a ring through the sky
+          const sw = prog(tt, 0, 1.8);
+          if (sw < 1) {
+            c.globalAlpha = (1 - sw) * 0.9;
+            c.strokeStyle = '#fff1d0';
+            c.lineWidth = 3 * (1 - sw) + 0.5;
+            c.beginPath();
+            c.ellipse(cx, ground, sw * width * 1.3, sw * width * 0.18, 0, 0, Math.PI * 2);
+            c.stroke();
+            c.globalAlpha = (1 - sw) * 0.4;
+            c.beginPath();
+            c.arc(cx, ground, sw * diag * 0.9, 0, Math.PI * 2);
+            c.stroke();
+            c.globalAlpha = 1;
+          }
+
+          // Ground with a glowing rim
+          c.globalCompositeOperation = 'source-over';
+          c.fillStyle = '#080404';
+          c.fillRect(-20, ground, width + 40, height - ground + 20);
+          c.globalCompositeOperation = 'lighter';
+          c.fillStyle = `rgba(255,150,60,${0.5 * heat})`;
+          c.fillRect(-20, ground, width + 40, 2);
+
+          // Embers floating up
+          c.fillStyle = '#ffb060';
+          for (let i = 0; i < 40; i++) {
+            const ph = i * 12.9898;
+            const y = ground - ((tt * (20 + (i % 7) * 8) + (ph % 1) * height) % (ground * 0.9));
+            const x = (Math.sin(ph) * 0.5 + 0.5) * width + Math.sin(t + i) * 8;
+            c.globalAlpha = 0.6 * prog(tt, 0.5, 1.5);
+            c.fillRect(x, y, 1.6, 1.6);
+          }
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+      }
+    };
+  };
+
+  // =====================================================================
   // Scene: Bounded (1 in 100,000)
   // A wild orb of energy throws sparks everywhere -> three seal rings slam
   // in around it and the sparks start bouncing off the boundary -> chains
