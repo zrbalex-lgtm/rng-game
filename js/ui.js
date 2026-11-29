@@ -9,6 +9,7 @@
     playerName: $('#player-name'),
     rollCount: $('#roll-count'),
     bestAura: $('#best-aura'),
+    coinCount: $('#coin-count'),
     card: $('#roll-card'),
     tier: $('#roll-tier'),
     name: $('#roll-name'),
@@ -147,7 +148,9 @@
     const best = getAura(d.best);
     el.bestAura.textContent = best ? best.name : '—';
     el.bestAura.style.color = best ? TIERS[best.tier].color : '';
+    if (el.coinCount) el.coinCount.textContent = (d.coins || 0).toLocaleString('en-US');
     updateAutoBtn();
+    document.dispatchEvent(new Event('hud-updated')); // lets rewards-ui refresh its badge
     renderEffects();
   }
 
@@ -221,6 +224,7 @@
 
     const res = Game.record(aura);
     updateHud();
+    if (res.coins) el.chance.textContent = `${formatChance(aura.chance)} · +${res.coins.toLocaleString('en-US')} coins`;
 
     if (el.devModal.classList.contains('open')) renderPity();
     if (res.isNew) toast(`New aura discovered: ${aura.name}`, TIERS[aura.tier].color);
@@ -449,7 +453,7 @@
   }
 
   function anyModalOpen() {
-    return !!document.querySelector('.modal.open') || el.ach.classList.contains('show');
+    return !!document.querySelector('.modal.open') || el.ach.classList.contains('show') || !!document.querySelector('.loot-overlay.show');
   }
 
   document.querySelectorAll('.modal').forEach(m => {
@@ -634,6 +638,9 @@
   });
 
   // ---------- Init ----------
+
+  // Small helper API for other UI files (rewards-ui.js)
+  window.UI = { toast, openModal, closeModal, makeBtn, updateHud: () => Game.data && updateHud() };
 
   Cutscene.setup();
   buildSparks();

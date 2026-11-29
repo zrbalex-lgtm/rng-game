@@ -261,6 +261,153 @@ body {
 .inv-chance { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .inv-count { position: absolute; top: 10px; right: 10px; font-size: 13px; font-weight: 800; }
 
+/* ===== Coins, gift button ===== */
+.player-coins { font-size: 12px; color: #ffd36b; margin-top: 1px; }
+.player-coins b { color: #ffd36b; }
+.icon-btn.gift { position: relative; }
+.icon-btn .badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff4d6d;
+  display: none;
+}
+.icon-btn.has-badge .badge { display: block; }
+
+/* ===== Rewards menu ===== */
+.reward-body { overflow-y: auto; }
+.reward-cards { display: flex; flex-direction: column; gap: 10px; }
+.reward-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c);
+}
+.reward-info { flex: 1; min-width: 0; }
+.reward-name { font-weight: 800; color: var(--c); }
+.reward-desc { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+.reward-wait { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reward-section { font-size: 13px; color: var(--muted); font-weight: 800; margin: 18px 0 8px; text-transform: uppercase; letter-spacing: 1px; }
+
+/* ===== Crate / chest opening screen ===== */
+.loot-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(5, 6, 14, 0.97);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.loot-overlay.show { opacity: 1; pointer-events: auto; }
+.loot-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.55), transparent 60%);
+  opacity: 0;
+  pointer-events: none;
+}
+.loot-overlay.flash::after { animation: loot-flash 0.6s ease-out; }
+.loot-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.loot-title { font-size: 13px; font-weight: 900; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; }
+.loot-tier { font-size: 24px; font-weight: 900; color: var(--c); text-shadow: 0 0 14px var(--c); }
+.loot-dots { display: flex; gap: 8px; min-height: 12px; }
+.loot-dots span { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--muted); }
+.loot-dots span.used { background: var(--muted); }
+.loot-hint { color: var(--muted); font-size: 14px; font-weight: 700; min-height: 18px; }
+.loot-list { width: 100%; display: flex; flex-direction: column; gap: 6px; max-height: 38vh; overflow-y: auto; }
+.loot-row {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--panel2);
+  border-left: 4px solid var(--c);
+  color: var(--c);
+  font-weight: 800;
+  font-size: 14px;
+  text-align: left;
+  animation: toast-in 0.3s ease-out both;
+}
+.loot-card .btn { width: 100%; }
+
+/* The chest / crate box, colored by its tier */
+.box {
+  position: relative;
+  width: 130px;
+  height: 112px;
+  margin: 50px 0 4px; /* room for the lid when it flies open */
+  cursor: pointer;
+}
+.box-body {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 74px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, var(--c), #10121c 150%);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 34px var(--c), inset 0 -12px 20px rgba(0, 0, 0, 0.35);
+  transition: box-shadow 0.3s, background 0.3s;
+}
+.box-body::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: -2px; bottom: -2px;
+  width: 16px;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.35);
+}
+.box-lid {
+  position: absolute;
+  left: -8px; right: -8px; top: 12px;
+  height: 30px;
+  z-index: 1;
+  border-radius: 10px;
+  background: linear-gradient(160deg, var(--c), #1a1c28 170%);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  transition: transform 0.5s cubic-bezier(.2, 1.4, .4, 1), background 0.3s;
+}
+.box.open .box-lid { transform: translateY(-42px) rotate(-18deg); }
+.box.open .box-body { box-shadow: 0 0 60px 10px var(--c), inset 0 -12px 20px rgba(0, 0, 0, 0.35); }
+.box.tap { animation: box-tap 0.25s; }
+.box.up { animation: box-up 0.6s; }
+.box.pop { animation: box-up 0.45s; }
+@keyframes box-tap {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-7deg); }
+  75% { transform: rotate(7deg); }
+}
+@keyframes box-up {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+@keyframes loot-flash {
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 /* ===== Potions ===== */
 .potion-list { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
 .potion-item {

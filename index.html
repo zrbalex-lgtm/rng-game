@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d17">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Aura RNG</title>
-  <link rel="stylesheet" href="css/style.css?v=14">
+  <link rel="stylesheet" href="css/style.css?v=15">
 </head>
 <body>
 
@@ -31,7 +31,9 @@
           <span class="dot">·</span>
           Best: <b id="best-aura">—</b>
         </div>
+        <div class="player-coins"><b id="coin-count">0</b> coins</div>
       </div>
+      <button id="btn-rewards" class="icon-btn gift" aria-label="Rewards">&#127873;<span class="badge"></span></button>
       <button id="btn-dev" class="icon-btn dev" aria-label="Test panel">&#129514;</button>
     </header>
 
@@ -78,6 +80,34 @@
     </div>
   </div>
 
+  <!-- ===== Rewards modal ===== -->
+  <div id="modal-rewards" class="modal" aria-hidden="true">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2>Rewards</h2>
+        <button class="icon-btn" data-close aria-label="Close">&#10005;</button>
+      </div>
+      <div class="reward-body">
+        <div id="reward-cards" class="reward-cards"></div>
+        <div class="reward-section">Crates &amp; chests</div>
+        <div id="reward-items" class="reward-cards"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Crate / chest opening screen ===== -->
+  <div id="loot" class="loot-overlay" aria-hidden="true">
+    <div class="loot-card">
+      <div id="loot-title" class="loot-title"></div>
+      <div id="loot-box" class="box"><div class="box-lid"></div><div class="box-body"></div></div>
+      <div id="loot-tier" class="loot-tier"></div>
+      <div id="loot-dots" class="loot-dots"></div>
+      <div id="loot-hint" class="loot-hint"></div>
+      <div id="loot-list" class="loot-list"></div>
+      <button id="loot-collect" class="btn primary">Collect</button>
+    </div>
+  </div>
+
   <!-- ===== Test / dev modal (temporary) ===== -->
   <div id="modal-dev" class="modal" aria-hidden="true">
     <div class="sheet">
@@ -91,6 +121,21 @@
           <select id="dev-aura"></select>
           <button class="btn small primary" data-dev="force">Roll it</button>
         </div>
+        <div class="dev-label">Rewards</div>
+        <div class="dev-row wrap">
+          <button class="btn secondary" data-dev="rw-reset" data-period="daily">Reset daily</button>
+          <button class="btn secondary" data-dev="rw-reset" data-period="weekly">Reset weekly</button>
+          <button class="btn secondary" data-dev="rw-reset" data-period="monthly">Reset monthly</button>
+        </div>
+        <div class="dev-row">
+          <button class="btn secondary" data-dev="rw-crate">Open random crate</button>
+          <button class="btn secondary" data-dev="rw-givechest">Give chest</button>
+        </div>
+        <div class="dev-row">
+          <select id="dev-chest"></select>
+          <button class="btn small primary" data-dev="rw-chest">Try chest</button>
+        </div>
+        <button class="btn secondary" data-dev="rw-coins">Give 10,000 coins</button>
         <label class="dev-label" for="dev-potion">Give potions</label>
         <div class="dev-row">
           <select id="dev-potion"></select>
@@ -171,14 +216,16 @@
   </div>
 
   <!-- ?v=N forces browsers to load fresh files after an update: bump N on every release. -->
-  <!-- Load order matters: data -> storage -> rng -> pity -> potions -> game core -> cutscenes -> ui -->
-  <script src="js/auras.js?v=14"></script>
-  <script src="js/storage.js?v=14"></script>
-  <script src="js/rng.js?v=14"></script>
-  <script src="js/pity.js?v=14"></script>
-  <script src="js/potions.js?v=14"></script>
-  <script src="js/game.js?v=14"></script>
-  <script src="js/cutscenes.js?v=14"></script>
-  <script src="js/ui.js?v=14"></script>
+  <!-- Load order matters: data -> storage -> rng -> pity -> potions -> rewards -> game core -> cutscenes -> ui -> rewards ui -->
+  <script src="js/auras.js?v=15"></script>
+  <script src="js/storage.js?v=15"></script>
+  <script src="js/rng.js?v=15"></script>
+  <script src="js/pity.js?v=15"></script>
+  <script src="js/potions.js?v=15"></script>
+  <script src="js/rewards.js?v=15"></script>
+  <script src="js/game.js?v=15"></script>
+  <script src="js/cutscenes.js?v=15"></script>
+  <script src="js/ui.js?v=15"></script>
+  <script src="js/rewards-ui.js?v=15"></script>
 </body>
 </html>

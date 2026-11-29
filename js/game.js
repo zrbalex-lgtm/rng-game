@@ -37,6 +37,8 @@ const Game = (() => {
     const prev = data.inventory[aura.id] || 0;
     data.inventory[aura.id] = prev + 1;
     if (typeof Pity !== 'undefined') Pity.update(data, aura);
+    const coins = typeof auraCoins === 'function' ? auraCoins(aura) : 0;
+    data.coins = (data.coins || 0) + coins;
 
     const isRarest = aura.id === RNG.rarest.id;
     let firstRarest = false;
@@ -51,7 +53,7 @@ const Game = (() => {
     if (!best || aura.chance > best.chance) data.best = aura.id;
 
     if (save) persist();
-    return { aura, isNew: prev === 0, count: prev + 1, isRarest, firstRarest };
+    return { aura, isNew: prev === 0, count: prev + 1, isRarest, firstRarest, coins };
   }
 
   // Normal roll for the active account (with the hidden pity guarantee if present).
@@ -80,6 +82,11 @@ const Game = (() => {
     data.potions = {};
     data.effects = [];
     data.pending = [];
+    data.coins = 0;
+    data.crates = {};
+    data.chests = 0;
+    data.rewards = {};
+    data.chestRun = null;
     persist();
   }
 
