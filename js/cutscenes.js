@@ -1298,6 +1298,513 @@ const Cutscene = (() => {
   };
 
   // =====================================================================
+  // Batch 2 cutscenes: Supernova, Phoenix, Leviathan
+  // =====================================================================
+
+  // ---------- Supernova (1 in 75,000, ~7.5 s): a star swells red, collapses, explodes into a shell ----------
+  SCENES.supernova = () => {
+    const T_SWELL = 0.6, T_COLLAPSE = 3.2, T_BOOM = 4.0;
+    let stars, shell = [];
+    let W, H, cx, cy, M;
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; cy = height * 0.42; M = Math.min(width, height); }
+
+    return {
+      teaser: 'a star is growing unstable…',
+      teaserAt: 0.4,
+      teaserEnd: 2.8,
+      flashAt: T_BOOM,
+      flashColor: '#e6efff',
+      textAt: 7.0,
+      autoCloseAt: 20,
+
+      init(width, height) {
+        layout(width, height);
+        stars = makeStars(160);
+        shell = [];
+        const cols = ['#7fb8ff', '#b48cff', '#ff8cd2', '#ffb070', '#ffffff'];
+        for (let i = 0; i < 520; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 0.55 + Math.random() * 0.45; // most particles near the shell edge
+          shell.push({ a, sp, s: 0.8 + Math.random() * 1.8, col: cols[Math.floor(Math.random() * cols.length)], wob: Math.random() * 6.28 });
+        }
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = '#000';
+        c.fillRect(0, 0, width, height);
+        c.save();
+        const bd = t - T_BOOM;
+        const shake = bd >= 0 ? 12 * Math.max(0, 1 - bd / 1.2) : prog(t, 2.0, T_COLLAPSE) * 3;
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+        c.globalCompositeOperation = 'lighter';
+
+        // Background stars dim during the collapse
+        const dim = t < T_BOOM ? 1 - prog(t, T_COLLAPSE, T_BOOM) * 0.85 : 0.4 + prog(bd, 0, 2) * 0.5;
+        drawStars(c, stars, t, width, height, dim);
+
+        if (t < T_BOOM) {
+          // ---- The star swells and reddens, wobbling faster, then collapses ----
+          const swell = ease.inOut(prog(t, T_SWELL, T_COLLAPSE));
+          const col = prog(t, T_SWELL, T_COLLAPSE);
+          const r = 255, g = Math.round(235 - col * 150), b = Math.round(190 - col * 160);
+          const wobble = 1 + Math.sin(t * (6 + swell * 20)) * 0.05 * swell;
+          const collapse = ease.inCubic(prog(t, T_COLLAPSE, T_BOOM - 0.1));
+          const size = M * (0.05 + swell * 0.1) * wobble * (1 - collapse * 0.97);
+          const vis = prog(t, 0, 0.6);
+          glow(c, cx, cy, size * 4, `${r},${g},${b}`, 0.45 * vis);
+          glow(c, cx, cy, size * 1.4, `${r},${Math.min(255, g + 40)},${Math.min(255, b + 50)}`, 0.95 * vis);
+          if (collapse > 0) glow(c, cx, cy, 6 + collapse * 10, '255,255,255', collapse);
+        } else {
+          // ---- Explosion: expanding shell of colored gas + a spinning pulsar in the middle ----
+          const grow = ease.outCubic(prog(bd, 0, 3.2));
+          const R = M * 0.55 * grow;
+          for (const p of shell) {
+            const r = R * p.sp * (1 + Math.sin(p.a * 7 + p.wob) * 0.06);
+            c.globalAlpha = 0.85 * (1 - grow * 0.35);
+            c.fillStyle = p.col;
+            c.fillRect(cx + Math.cos(p.a) * r, cy + Math.sin(p.a) * r, p.s, p.s);
+          }
+          c.globalAlpha = 1;
+          glow(c, cx, cy, R * 1.05, '140,120,255', 0.22);
+          glow(c, cx, cy, R * 0.6, '255,140,210', 0.18);
+          // Shock ring
+          c.globalAlpha = 0.6 * (1 - prog(bd, 0, 2.5));
+          c.strokeStyle = '#dfe8ff';
+          c.lineWidth = 2;
+          c.beginPath();
+          c.arc(cx, cy, R * 1.02, 0, Math.PI * 2);
+          c.stroke();
+
+          // Pulsar: two thin light beams turning around a tiny bright core
+          const pv = prog(bd, 0.6, 1.6);
+          if (pv > 0) {
+            const a = bd * 2.6;
+            for (const side of [0, Math.PI]) {
+              const len = M * 0.7;
+              const g = c.createLinearGradient(cx, cy, cx + Math.cos(a + side) * len, cy + Math.sin(a + side) * len);
+              g.addColorStop(0, 'rgba(200,230,255,0.8)');
+              g.addColorStop(1, 'rgba(200,230,255,0)');
+              c.globalAlpha = pv;
+              c.fillStyle = g;
+              c.beginPath();
+              c.moveTo(cx, cy);
+              c.lineTo(cx + Math.cos(a + side - 0.06) * len, cy + Math.sin(a + side - 0.06) * len);
+              c.lineTo(cx + Math.cos(a + side + 0.06) * len, cy + Math.sin(a + side + 0.06) * len);
+              c.closePath();
+              c.fill();
+            }
+            c.globalAlpha = 1;
+            glow(c, cx, cy, 14, '230,240,255', pv);
+          }
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
+  // ---------- Phoenix (1 in 150,000, ~8 s): embers gather into a fire bird that flaps and bursts into flame ----------
+  SCENES.phoenix = () => {
+    const T_GATHER = 2.2, T_FORMED = 3.8, T_BLAZE = 5.4;
+    let parts = [], rain = [];
+    let W, H, cx, cy, S;
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; cy = height * 0.4; S = Math.min(width, height * 0.6); }
+
+    // Target position of a particle on the bird.
+    // flap: wing position (-1 down .. 1 up), spread: wing width, rise: extra height
+    function target(p, flap, spread, rise) {
+      const by = cy - rise;
+      if (p.part === 'wing') {
+        // Wing = area between a leading edge (top) and a scalloped trailing edge (feathers)
+        const u = p.u, v = p.v, side = p.side;
+        const tipX = S * 0.5 * spread;
+        const tipY = -S * (0.12 + flap * 0.28);
+        const leadX = u * tipX, leadY = u * tipY - Math.sin(u * Math.PI) * S * 0.1;
+        const feather = Math.abs(Math.sin(u * Math.PI * 5)) * S * 0.04;
+        const trailX = u * tipX * 0.92, trailY = u * tipY + (1 - u) * S * 0.16 + S * 0.03 + feather;
+        const x = leadX + (trailX - leadX) * v;
+        const y = leadY + (trailY - leadY) * v;
+        return [cx + side * (S * 0.03 + x), by + y];
+      }
+      if (p.part === 'body') {
+        return [cx + Math.cos(p.u * 6.28) * S * 0.045 * Math.sqrt(p.v), by + S * 0.04 + Math.sin(p.u * 6.28) * S * 0.11 * Math.sqrt(p.v)];
+      }
+      if (p.part === 'head') {
+        if (p.v > 0.8) {
+          // Crest of three flame feathers sweeping back
+          const k = p.u, f = Math.floor(p.v * 15) % 3;
+          return [cx - k * S * (0.05 + f * 0.02), by - S * 0.13 - k * S * (0.07 - f * 0.02)];
+        }
+        if (p.v > 0.65) return [cx + S * 0.035 + p.u * S * 0.03, by - S * 0.1 + p.u * S * 0.01]; // beak
+        return [cx + Math.cos(p.u * 6.28) * S * 0.035 * Math.sqrt(p.v), by - S * 0.1 + Math.sin(p.u * 6.28) * S * 0.035 * Math.sqrt(p.v)];
+      }
+      // Tail: a fan of five long flowing feathers, each a tapering band
+      const k = p.u;
+      const ang = Math.PI / 2 + (p.side - 2) * 0.22 + Math.sin(k * 3 + p.side) * 0.08;
+      const len = S * (0.45 + (p.side === 2 ? 0.15 : 0)) * k;
+      const width = S * 0.035 * (1 - k * 0.6) * (p.v - 0.5) * 2;
+      const x = cx + Math.cos(ang) * len + Math.cos(ang + Math.PI / 2) * width;
+      const y = by + S * 0.14 + Math.sin(ang) * len + Math.sin(ang + Math.PI / 2) * width;
+      return [x, y];
+    }
+
+    function colorFor(p) {
+      if (p.part === 'head') return '#fff2c0';
+      if (p.part === 'body') return '#ffd27a';
+      if (p.part === 'wing') return p.u < 0.35 ? '#ffd27a' : p.u < 0.7 ? '#ff9a3a' : '#ff5a20';
+      return p.u < 0.4 ? '#ff9a3a' : p.u < 0.75 ? '#ff6a28' : '#e8381c';
+    }
+
+    return {
+      teaser: 'embers are rising…',
+      teaserAt: 0.3,
+      teaserEnd: 2.3,
+      flashAt: T_BLAZE,
+      flashColor: '#ffcf8a',
+      textAt: 7.6,
+      autoCloseAt: 22,
+
+      init(width, height) {
+        layout(width, height);
+        parts = [];
+        const add = (n, part, extra) => {
+          for (let i = 0; i < n; i++) {
+            const p = Object.assign({
+              part, u: Math.random(), v: Math.random(), s: 1 + Math.random() * 1.8,
+              x: Math.random() * width, y: height + Math.random() * height * 0.5,
+              vy: 40 + Math.random() * 70, ph: Math.random() * 6.28
+            }, extra ? extra(i) : {});
+            p.col = colorFor(p);
+            parts.push(p);
+          }
+        };
+        add(460, 'wing', i => ({ side: i % 2 ? 1 : -1 }));
+        add(70, 'body');
+        add(60, 'head');
+        add(280, 'tail', i => ({ side: i % 5 }));
+        rain = [];
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = 'rgba(8,2,2,0.75)'; // short trails so flapping wings stay crisp
+        c.fillRect(0, 0, width, height);
+        c.save();
+        const bz = t - T_BLAZE;
+        const shake = bz >= 0 ? 8 * Math.max(0, 1 - bz / 0.8) : 0;
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+        c.globalCompositeOperation = 'lighter';
+
+        const gather = ease.inOut(prog(t, T_GATHER, T_FORMED));
+        // Two slow flaps after forming, then wings spread wide when it blazes
+        const flapT = prog(t, T_FORMED, T_BLAZE);
+        let flap = flapT > 0 ? Math.sin(flapT * Math.PI * 4) * 0.8 : 0.2;
+        let spread = 1;
+        let rise = 0;
+        if (bz >= 0) {
+          const k = ease.outCubic(prog(bz, 0, 1));
+          flap = 0.55 * k + Math.sin(t * 3) * 0.08;
+          spread = 1 + 0.12 * k;
+          rise = S * 0.08 * k + Math.sin(t * 1.5) * 4;
+        }
+
+        for (const p of parts) {
+          // Free embers float up before the gathering
+          p.y -= p.vy * dt * (1 - gather);
+          p.x += Math.sin(t * 2 + p.ph) * 12 * dt;
+          if (p.y < -20 && gather === 0) p.y = height + 20;
+          let x = p.x, y = p.y;
+          if (gather > 0) {
+            const [tx, ty] = target(p, flap, spread, rise);
+            const jitter = bz >= 0 ? 2.5 : 1;
+            x = p.x + (tx - p.x) * gather + (Math.random() - 0.5) * jitter;
+            y = p.y + (ty - p.y) * gather + (Math.random() - 0.5) * jitter;
+          }
+          c.globalAlpha = prog(t, 0, 0.8) * (0.65 + 0.35 * Math.sin(t * 9 + p.ph));
+          c.fillStyle = p.col;
+          c.fillRect(x, y, p.s, p.s);
+          // Flames lick upward off the bird once it blazes
+          if (bz >= 0 && Math.random() < 0.03) rain.push({ x, y, vx: (Math.random() - 0.5) * 40, vy: -(60 + Math.random() * 120), life: 0 });
+        }
+
+        // Glow of the body
+        if (gather > 0) {
+          glow(c, cx, cy - rise, S * (0.25 + (bz >= 0 ? 0.25 : 0)), '255,140,50', 0.35 * gather);
+          glow(c, cx, cy - rise - S * 0.05, S * 0.08, '255,240,200', 0.7 * gather);
+        }
+
+        // Flame sparks: shoot up, then fall back down as fiery rain
+        for (let i = rain.length - 1; i >= 0; i--) {
+          const r = rain[i];
+          r.life += dt;
+          r.vy += 140 * dt;
+          r.x += r.vx * dt;
+          r.y += r.vy * dt;
+          if (r.life > 3 || r.y > height + 10) { rain.splice(i, 1); continue; }
+          c.globalAlpha = Math.max(0, 1 - r.life / 3);
+          c.fillStyle = r.life < 0.6 ? '#ffe2a0' : '#ff7a30';
+          c.fillRect(r.x, r.y, 2, 2);
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
+  // ---------- Leviathan (1 in 500,000, ~9 s): quiet sea, a giant shadow, a glowing eye, a crashing wave ----------
+  SCENES.leviathan = () => {
+    const T_SHADOW = 2.2, T_EYE = 4.8, T_WAVE = 6.9, T_UNDER = 8.1;
+    let stars, spots = [], bubbles = [], foam = [];
+    let W, H, cx, horizon, eyeY;
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; horizon = height * 0.32; eyeY = height * 0.58; }
+
+    // Almond-shaped eye with a glowing iris and a slit pupil. open: 0 closed .. 1 open
+    function drawEye(c, x, y, ew, open, look, bright) {
+      const eh = ew * 0.42 * open;
+      if (eh < 0.5) return;
+      c.globalCompositeOperation = 'lighter';
+      glow(c, x, y, ew * 1.8, '40,255,190', 0.3 * bright * open);
+      c.save();
+      c.beginPath();
+      c.moveTo(x - ew, y);
+      c.quadraticCurveTo(x, y - eh * 2, x + ew, y);
+      c.quadraticCurveTo(x, y + eh * 2, x - ew, y);
+      c.closePath();
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+      c.fillStyle = '#06241f';
+      c.fill();
+      c.clip();
+      // Iris: bright yellow-green center fading to teal
+      const ir = ew * 0.55;
+      const ig = c.createRadialGradient(x + look, y, 0, x + look, y, ir);
+      ig.addColorStop(0, '#fbffb0');
+      ig.addColorStop(0.35, '#7dffb0');
+      ig.addColorStop(0.8, '#14b89a');
+      ig.addColorStop(1, 'rgba(10,80,70,0)');
+      c.globalAlpha = bright;
+      c.fillStyle = ig;
+      c.fillRect(x - ew, y - eh * 2, ew * 2, eh * 4);
+      // Slit pupil
+      c.globalAlpha = 1;
+      c.fillStyle = '#000';
+      c.beginPath();
+      c.ellipse(x + look, y, ew * 0.05, eh * 1.3, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+      // Rim light
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = 0.6 * bright;
+      c.strokeStyle = '#6fffd8';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(x - ew, y);
+      c.quadraticCurveTo(x, y - eh * 2, x + ew, y);
+      c.quadraticCurveTo(x, y + eh * 2, x - ew, y);
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+
+    return {
+      teaser: 'the sea is too quiet…',
+      teaserAt: 0.4,
+      teaserEnd: 2.8,
+      flashAt: T_UNDER,
+      flashColor: '#c8fff4',
+      textAt: 9.2,
+      autoCloseAt: 24,
+
+      init(width, height) {
+        layout(width, height);
+        stars = makeStars(120);
+        spots = [];
+        for (let i = 0; i < 60; i++) spots.push({ u: Math.random(), v: (Math.random() - 0.5) * 0.8, p: Math.random() * 6.28 });
+        bubbles = [];
+        for (let i = 0; i < 80; i++) bubbles.push({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 4, v: 30 + Math.random() * 80 });
+        foam = [];
+        for (let i = 0; i < 120; i++) foam.push({ x: Math.random(), o: Math.random() * 20, s: 1 + Math.random() * 3 });
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        const under = t >= T_UNDER;
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.save();
+        let shake = 0;
+        if (t > T_EYE - 0.5 && t < T_WAVE) shake = 2 + prog(t, T_EYE, T_WAVE) * 4;
+        if (t >= T_WAVE && t < T_UNDER + 0.8) shake = 10;
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+
+        if (!under) {
+          // ---- Night sky and moon ----
+          const sky = c.createLinearGradient(0, 0, 0, horizon);
+          sky.addColorStop(0, '#02040c');
+          sky.addColorStop(1, '#0a1830');
+          c.fillStyle = sky;
+          c.fillRect(-20, -20, width + 40, horizon + 20);
+          c.globalCompositeOperation = 'lighter';
+          drawStars(c, stars, t, width, horizon, 0.8);
+          glow(c, width * 0.72, horizon * 0.45, 40, '220,235,255', 0.7);
+
+          // ---- Sea ----
+          c.globalCompositeOperation = 'source-over';
+          const sea = c.createLinearGradient(0, horizon, 0, height);
+          sea.addColorStop(0, '#0a1a2e');
+          sea.addColorStop(1, '#020812');
+          c.fillStyle = sea;
+          c.fillRect(-20, horizon, width + 40, height - horizon + 20);
+
+          // Giant shadow passing underneath, then rising toward the eye
+          const pass = prog(t, T_SHADOW, T_EYE + 0.4);
+          if (pass > 0) {
+            const sx = -width * 0.9 + pass * width * 1.4;
+            const sy = eyeY + Math.sin(pass * 3) * 10;
+            const darkA = 0.92 * Math.min(1, pass * 3);
+            c.fillStyle = `rgba(0,3,8,${darkA})`;
+            c.beginPath();
+            c.ellipse(sx, sy, width * 0.75, height * 0.11, -0.05, 0, Math.PI * 2);
+            c.fill();
+            // Tail
+            c.beginPath();
+            c.ellipse(sx - width * 0.85, sy + 10 + Math.sin(t * 2) * 8, width * 0.35, height * 0.04, 0.1, 0, Math.PI * 2);
+            c.fill();
+            // Glowing spots along the body
+            c.globalCompositeOperation = 'lighter';
+            c.fillStyle = '#4ff0d8';
+            for (const s of spots) {
+              const x = sx - width * 0.7 + s.u * width * 1.4;
+              const y = sy + s.v * height * 0.16;
+              c.globalAlpha = Math.min(1, pass * 3) * (0.55 + 0.4 * Math.sin(t * 3 + s.p));
+              c.fillRect(x, y, 3, 3);
+            }
+            c.globalCompositeOperation = 'source-over';
+          }
+
+          // Moonlight ripples on the surface (drawn over the shadow)
+          c.globalCompositeOperation = 'lighter';
+          c.strokeStyle = '#9fc4ff';
+          c.lineWidth = 1;
+          for (let i = 0; i < 26; i++) {
+            const k = i / 26;
+            const y = horizon + (height - horizon) * k * k + 4;
+            const bulge = pass > 0 ? Math.exp(-Math.pow((y - eyeY) / 60, 2)) * 6 * Math.sin(t * 3) : 0;
+            c.globalAlpha = 0.12 + 0.12 * (1 - k);
+            c.beginPath();
+            for (let x = 0; x <= width; x += 20) {
+              const yy = y + Math.sin(x * 0.03 + t * 1.5 + i) * (1 + k * 3) + bulge;
+              if (x === 0) c.moveTo(x, yy); else c.lineTo(x, yy);
+            }
+            c.stroke();
+          }
+          // Moon reflection streak
+          c.globalAlpha = 0.25;
+          c.fillStyle = '#cfe0ff';
+          for (let i = 0; i < 12; i++) {
+            const y = horizon + 6 + i * 14;
+            c.fillRect(width * 0.72 - 20 + Math.sin(t * 2 + i) * 6, y, 40 - i * 2, 1.5);
+          }
+
+          // ---- The eye opens under the surface ----
+          const open = ease.outCubic(prog(t, T_EYE, T_EYE + 1.4));
+          if (open > 0) drawEye(c, cx, eyeY, width * 0.34, open, Math.sin(t * 0.8) * width * 0.03, 1);
+
+          // ---- The wave rises and crashes over the screen ----
+          if (t >= T_WAVE) {
+            const k = ease.inOut(prog(t, T_WAVE, T_UNDER));
+            const top = height - k * height * 1.3;
+            c.globalCompositeOperation = 'source-over';
+            const wg = c.createLinearGradient(0, top, 0, height);
+            wg.addColorStop(0, '#2a7f9a');
+            wg.addColorStop(0.15, '#0d3f5c');
+            wg.addColorStop(1, '#041a2a');
+            c.fillStyle = wg;
+            c.beginPath();
+            c.moveTo(-20, height + 20);
+            for (let x = -20; x <= width + 20; x += 15) c.lineTo(x, top + Math.sin(x * 0.025 + t * 5) * 18);
+            c.lineTo(width + 20, height + 20);
+            c.closePath();
+            c.fill();
+            // Foam along the crest
+            c.globalCompositeOperation = 'lighter';
+            c.fillStyle = '#e8fffb';
+            // Thick white crest line
+            c.globalAlpha = 0.85;
+            c.strokeStyle = '#e8fffb';
+            c.lineWidth = 5;
+            c.beginPath();
+            for (let x = -20; x <= width + 20; x += 15) {
+              const y = top + Math.sin(x * 0.025 + t * 5) * 18;
+              if (x === -20) c.moveTo(x, y); else c.lineTo(x, y);
+            }
+            c.stroke();
+            for (const f of foam) {
+              const x = f.x * width;
+              c.globalAlpha = 0.8;
+              c.fillRect(x, top + Math.sin(x * 0.025 + t * 5) * 18 - f.o * 1.6, f.s, f.s);
+            }
+          }
+        } else {
+          // ---- Underwater after the crash ----
+          const u = t - T_UNDER;
+          const deep = c.createLinearGradient(0, 0, 0, height);
+          deep.addColorStop(0, '#0b4a5e');
+          deep.addColorStop(1, '#010a12');
+          c.fillStyle = deep;
+          c.fillRect(-20, -20, width + 40, height + 40);
+          c.globalCompositeOperation = 'lighter';
+          // Light rays from above
+          for (let i = 0; i < 5; i++) {
+            const x = width * (0.1 + i * 0.2) + Math.sin(t * 0.5 + i) * 15;
+            c.globalAlpha = 0.07;
+            c.fillStyle = '#bff6ff';
+            c.beginPath();
+            c.moveTo(x - 10, 0);
+            c.lineTo(x + 10, 0);
+            c.lineTo(x + 70, height * 0.7);
+            c.lineTo(x + 20, height * 0.7);
+            c.closePath();
+            c.fill();
+          }
+          // Bubbles rising
+          c.strokeStyle = '#cffaff';
+          c.lineWidth = 1;
+          for (const b of bubbles) {
+            b.y -= b.v * dt / height * (1 + Math.max(0, 1 - u) * 3);
+            if (b.y < -0.05) { b.y = 1.05; b.x = Math.random(); }
+            c.globalAlpha = 0.4;
+            c.beginPath();
+            c.arc(b.x * width, b.y * height, b.r, 0, Math.PI * 2);
+            c.stroke();
+          }
+          // The eye glows far down in the deep, then slowly closes
+          const close = 1 - prog(u, 2.5, 4.5) * 0.75;
+          drawEye(c, cx, height * 0.62, width * 0.2, close, Math.sin(t * 0.8) * 4, 0.85);
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
+  // =====================================================================
   // Scene: Comet (1 in 6,000)
   // Black screen -> stars -> a comet streaks in from the corner toward
   // the viewer -> it bursts in the center -> glittering debris drifts.
