@@ -5561,5 +5561,381 @@ const Cutscene = (() => {
     };
   };
 
+  // =====================================================================
+  // Mutation: Galaxy: Collapse (1 in 819,200, ~9 s)
+  //   0.3  stars fade in and a spiral galaxy forms, like Galaxy
+  //   3.2  its spin speeds up, the arms wind tighter, the core turns red and unstable
+  //   5.6  everything is dragged into the center as streaks
+  //   6.4  it collapses into one point - darkness
+  //   6.7  ignition: a blinding core with two jets firing out of it, rings of gravity waves
+  // =====================================================================
+  SCENES.singularity_collapse = () => {
+    const T_FORM = 0.8, T_WIND = 3.2, T_PULL = 5.6, T_POINT = 6.4, T_IGNITE = 6.7;
+    let W, H, cx, cy, M, R;
+    let parts = [], bg = [], jets = [];
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; cy = height * 0.42; M = Math.min(width, height); R = Math.min(width, height * 0.9) * 0.48; }
+
+    function spawnJet(p) {
+      p.d = 0;
+      p.v = 300 + Math.random() * 500;
+      p.side = Math.random() < 0.5 ? -1 : 1;
+      p.off = (Math.random() - 0.5) * 10;
+      p.s = 1 + Math.random() * 2;
+    }
+
+    return {
+      teaser: 'the galaxy is spinning too fast…',
+      teaserAt: 0.4,
+      teaserEnd: 2.8,
+      flashAt: T_IGNITE,
+      flashColor: '#ffd6f4',
+      textAt: 8.6,
+      autoCloseAt: 24,
+
+      init(width, height) {
+        layout(width, height);
+        parts = [];
+        for (let i = 0; i < 1000; i++) {
+          const d = Math.pow(Math.random(), 0.75);
+          parts.push({ arm: i % 3, d, jit: ((Math.random() - 0.5) + (Math.random() - 0.5)) * (i % 5 === 0 ? 3 : 1), s: 0.7 + Math.random() * 1.5, hue: 320 - d * 135, light: 92 - d * 28 });
+        }
+        bg = makeStars(140);
+        jets = [];
+        for (let i = 0; i < 220; i++) { const p = {}; spawnJet(p); p.d = Math.random() * M; jets.push(p); }
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = t >= T_PULL && t < T_IGNITE ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.45)';
+        c.fillRect(0, 0, width, height);
+
+        const wind = ease.inCubic(prog(t, T_WIND, T_POINT));
+        const pull = ease.inCubic(prog(t, T_PULL, T_POINT));
+        const id = t - T_IGNITE;
+        let shake = wind * 7;
+        if (id >= 0) shake = 16 * Math.max(0, 1 - id / 1.3);
+        c.save();
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+        c.globalCompositeOperation = 'lighter';
+
+        drawStars(c, bg, t, width, height, t < T_POINT ? 1 - pull * 0.8 : 0.25);
+
+        if (t < T_POINT) {
+          // ---- The galaxy: forms, then winds itself tighter and gets pulled in ----
+          const grow = ease.outCubic(prog(t, T_FORM, T_FORM + 2));
+          const spin = t * (0.35 + wind * 4) + wind * wind * 6;
+          const tight = 5.4 + wind * 9;           // arms wind tighter and tighter
+          const tilt = 0.58;
+          for (const p of parts) {
+            const shrink = 1 - pull * (0.4 + 0.6 * (1 - p.d)) - pull * 0.6;
+            const r = p.d * grow * R * Math.max(0, shrink);
+            const ang = p.arm * (Math.PI * 2 / 3) + p.d * tight - spin * (1.25 - p.d * 0.55) + p.jit * (0.24 + p.d * 0.42) * (1 - wind * 0.6);
+            const red = wind > 0.4 ? (wind - 0.4) / 0.6 : 0;
+            c.globalAlpha = (0.55 + (1 - p.d) * 0.45) * prog(t, T_FORM - 0.3, T_FORM + 0.6);
+            c.fillStyle = `hsl(${p.hue * (1 - red) + 355 * red},100%,${p.light}%)`;
+            const x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r * tilt;
+            if (pull > 0.1) {
+              // Streaks toward the center
+              c.strokeStyle = c.fillStyle;
+              c.lineWidth = p.s * 0.8;
+              c.beginPath();
+              c.moveTo(x, y);
+              c.lineTo(x + (cx - x) * 0.25 * pull, y + (cy - y) * 0.25 * pull);
+              c.stroke();
+            } else {
+              c.fillRect(x, y, p.s, p.s);
+            }
+          }
+          c.globalAlpha = 1;
+          // Core: pink, turning red and flickering as it destabilizes
+          const flick = 1 + Math.sin(t * (6 + wind * 40)) * 0.08 * wind + Math.random() * 0.1 * wind;
+          glow(c, cx, cy, R * 0.42 * grow * flick * (1 - pull * 0.7), wind > 0.5 ? '255,70,90' : '255,170,240', 0.55);
+          glow(c, cx, cy, R * 0.12 * flick, '255,255,255', 0.9);
+        } else if (t < T_IGNITE) {
+          // ---- Collapsed: a single dim point ----
+          glow(c, cx, cy, 14, '255,120,160', 0.6);
+        } else {
+          // ---- Ignition: a blazing core with two jets ----
+          const k = ease.outCubic(prog(id, 0, 1));
+          // Gravity-wave rings
+          for (let i = 0; i < 4; i++) {
+            const s = ((id * 0.45 + i / 4) % 1);
+            c.globalAlpha = (1 - s) * 0.4 * k;
+            c.strokeStyle = '#ffb8e8';
+            c.lineWidth = 2;
+            c.beginPath();
+            c.ellipse(cx, cy, s * M * 0.9, s * M * 0.9 * 0.45, 0, 0, Math.PI * 2);
+            c.stroke();
+          }
+          // Thin bright accretion ring
+          c.globalAlpha = 0.9 * k;
+          c.strokeStyle = '#ffe0f4';
+          c.lineWidth = 2.5;
+          c.beginPath();
+          c.ellipse(cx, cy, M * 0.17 * k, M * 0.05 * k, -0.25, 0, Math.PI * 2);
+          c.stroke();
+          // Jets: beams shooting straight up and down with particles racing along them
+          const jl = height * 0.6 * k;
+          const jetDim = 1 - prog(t, 8.2, 9.0) * 0.55; // keeps the title readable
+          for (const side of [-1, 1]) {
+            const g = c.createLinearGradient(cx, cy, cx + side * 0.27 * jl, cy + side * jl);
+            g.addColorStop(0, 'rgba(255,230,250,0.9)');
+            g.addColorStop(1, 'rgba(180,120,255,0)');
+            c.globalAlpha = k * jetDim;
+            c.fillStyle = g;
+            c.beginPath();
+            c.moveTo(cx - 4, cy);
+            c.lineTo(cx + 4, cy);
+            c.lineTo(cx + side * 0.27 * jl + 26, cy + side * jl);
+            c.lineTo(cx + side * 0.27 * jl - 26, cy + side * jl);
+            c.closePath();
+            c.fill();
+          }
+          c.fillStyle = '#ffffff';
+          for (const p of jets) {
+            p.d += p.v * dt;
+            if (p.d > jl) spawnJet(p);
+            const f = p.d / height;
+            c.globalAlpha = k * (1 - p.d / Math.max(1, jl));
+            c.fillRect(cx + p.side * p.d * 0.27 + p.off * f * 3, cy + p.side * p.d, p.s, p.s * 3);
+          }
+          // The core itself
+          const breathe = 1 + Math.sin(t * 5) * 0.08;
+          glow(c, cx, cy, M * 0.3 * k * breathe, '255,90,190', 0.5);
+          glow(c, cx, cy, M * 0.08 * breathe, '255,255,255', 1);
+          // Blinding first moment
+          const fb = 1 - prog(id, 0, 0.8);
+          if (fb > 0) glow(c, cx, cy, M * (0.4 + (1 - fb) * 0.8), '255,240,250', fb);
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
+  // =====================================================================
+  // Mutation: Black Hole: White Hole (1 in 1,500,000, ~9 s)
+  //   0.4  stars bend around a dark hole, an orange disk forms, like Black Hole
+  //   2.8  the disk slows... stops... and starts spinning BACKWARDS
+  //   3.6  a white crack of light splits the dark hole
+  //   4.6  the hole turns blinding white (flash): a white hole
+  //   4.6  light, stars and matter pour OUT of it in spirals, rings of light expand,
+  //        new stars settle across a glowing sky
+  // =====================================================================
+  SCENES.blackhole_whitehole = () => {
+    const T_HOLE = 0.6, T_STOP = 2.8, T_CRACK = 3.6, T_FLIP = 4.6;
+    let W, H, cx, cy, M, rh;
+    let stars = [], disk = [], outflow = [], born = [];
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; cy = height * 0.42; M = Math.min(width, height); rh = M * 0.15; }
+
+    function spawnOut(p) {
+      p.a = Math.random() * Math.PI * 2;
+      p.r = rh * (0.9 + Math.random() * 0.3);
+      p.v = 80 + Math.random() * 260;
+      p.spin = 0.6 + Math.random() * 1.2;
+      p.s = 1 + Math.random() * 2;
+      p.col = Math.random() < 0.5 ? '#ffffff' : Math.random() < 0.5 ? '#bfe0ff' : '#ffe9c0';
+    }
+
+    return {
+      teaser: 'something is coming out…',
+      teaserAt: 0.4,
+      teaserEnd: 2.8,
+      flashAt: T_FLIP,
+      flashColor: '#ffffff',
+      textAt: 8.4,
+      autoCloseAt: 24,
+
+      init(width, height) {
+        layout(width, height);
+        stars = [];
+        for (let i = 0; i < 380; i++) stars.push({ a: Math.random() * Math.PI * 2, d: 30 + Math.random() * Math.hypot(width, height) * 0.6, s: 0.8 + Math.random() * 1.5, p: Math.random() * 6.28 });
+        disk = [];
+        for (let i = 0; i < 480; i++) disk.push({ a: Math.random() * Math.PI * 2, r: 1.4 + Math.pow(Math.random(), 0.7) * 2.4, s: 1.2 + Math.random() * 2, hot: Math.random() });
+        outflow = [];
+        for (let i = 0; i < 420; i++) { const p = {}; spawnOut(p); p.r += Math.random() * M; outflow.push(p); }
+        born = [];
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        const flipped = t >= T_FLIP;
+        const fd = t - T_FLIP;
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        if (flipped) {
+          // Glowing sky that lights up from the white hole
+          const g = c.createRadialGradient(cx, cy, 0, cx, cy, Math.hypot(width, height) * 0.7);
+          const k = prog(fd, 0, 2);
+          g.addColorStop(0, `rgba(255,255,255,${0.5 * k})`);
+          g.addColorStop(0.35, `rgba(120,170,255,${0.25 * k})`);
+          g.addColorStop(1, 'rgba(4,8,24,0.9)');
+          c.fillStyle = '#04081a';
+          c.fillRect(0, 0, width, height);
+          c.fillStyle = g;
+          c.fillRect(0, 0, width, height);
+        } else {
+          c.fillStyle = 'rgba(0,0,0,0.5)';
+          c.fillRect(0, 0, width, height);
+        }
+
+        let shake = prog(t, T_CRACK, T_FLIP) * 8;
+        if (flipped) shake = 14 * Math.max(0, 1 - fd / 1.2);
+        c.save();
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+        c.globalCompositeOperation = 'lighter';
+
+        const hole = ease.outCubic(prog(t, T_HOLE, T_HOLE + 1.4));
+        const r0 = rh * hole;
+
+        if (!flipped) {
+          // Stars bend around the hole
+          c.fillStyle = '#e8ecff';
+          for (const s of stars) {
+            s.a += dt * 0.2 * (60 / (s.d + 40));
+            const lens = r0 > 0 ? (r0 * r0 * 1.2) / Math.max(s.d, 1) : 0;
+            c.globalAlpha = 0.6 + 0.3 * Math.sin(t * 2 + s.p);
+            c.fillRect(cx + Math.cos(s.a) * (s.d + lens), cy + Math.sin(s.a) * (s.d + lens), s.s, s.s);
+          }
+          // Disk: normal spin, slows down, stops, spins backwards
+          const dir = t < T_STOP ? 1 - prog(t, T_STOP - 1, T_STOP) : -ease.inCubic(prog(t, T_STOP, T_FLIP)) * 2.5;
+          const vis = prog(t, 1.2, 2.4);
+          const drawDisk = front => {
+            for (const p of disk) {
+              if (front === null) { p.a += dt * (2.2 / Math.sqrt(p.r)) * dir; continue; }
+              if ((Math.sin(p.a) > 0) !== front) continue;
+              c.globalAlpha = vis * 0.85;
+              c.fillStyle = p.hot > 0.7 ? '#fff4d6' : p.hot > 0.3 ? '#ffb45a' : '#ff6a2a';
+              c.fillRect(cx + Math.cos(p.a) * p.r * rh, cy + Math.sin(p.a) * p.r * rh * 0.28, p.s, p.s);
+            }
+          };
+          drawDisk(null);
+          drawDisk(false);
+          glow(c, cx, cy, rh * 4, '255,150,70', 0.3 * vis);
+          // The dark hole
+          c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = 1;
+          c.fillStyle = '#000';
+          c.beginPath();
+          c.arc(cx, cy, r0, 0, Math.PI * 2);
+          c.fill();
+          c.globalCompositeOperation = 'lighter';
+          c.globalAlpha = 0.9 * hole;
+          c.strokeStyle = '#ffe2b0';
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.arc(cx, cy, r0 * 1.04, 0, Math.PI * 2);
+          c.stroke();
+          drawDisk(true);
+          // A crack of white light splits the darkness, wider and wider
+          const ck = prog(t, T_CRACK, T_FLIP);
+          if (ck > 0) {
+            c.globalAlpha = 1;
+            c.strokeStyle = '#ffffff';
+            c.lineWidth = 1 + ck * 6;
+            c.beginPath();
+            c.moveTo(cx - r0 * 0.9 * ck, cy - r0 * 0.15);
+            c.lineTo(cx - r0 * 0.2, cy + r0 * 0.1);
+            c.lineTo(cx + r0 * 0.25, cy - r0 * 0.12);
+            c.lineTo(cx + r0 * 0.9 * ck, cy + r0 * 0.1);
+            c.stroke();
+            glow(c, cx, cy, r0 * (0.5 + ck * 1.5), '255,255,255', ck);
+          }
+        } else {
+          // ---- White hole: everything pours out ----
+          const k = ease.outCubic(prog(fd, 0, 1.2));
+          // Matter spiraling outward
+          for (const p of outflow) {
+            p.r += p.v * dt * (0.6 + p.r / M);
+            p.a -= dt * p.spin * (rh * 2 / Math.max(p.r, rh));
+            if (p.r > Math.hypot(width, height) * 0.7) {
+              // Some of it settles as new stars
+              if (born.length < 260 && Math.random() < 0.3) born.push({ x: cx + Math.cos(p.a) * p.r * 0.6, y: cy + Math.sin(p.a) * p.r * 0.6 * 0.8, s: p.s, ph: Math.random() * 6.28 });
+              spawnOut(p);
+            }
+            // Drawn as a short streak pointing away from the hole
+            const len = 4 + p.v * 0.06 * (0.6 + p.r / M);
+            c.globalAlpha = k * 0.85;
+            c.strokeStyle = p.col;
+            c.lineWidth = p.s;
+            c.beginPath();
+            c.moveTo(cx + Math.cos(p.a) * (p.r - len), cy + Math.sin(p.a) * (p.r - len) * 0.8);
+            c.lineTo(cx + Math.cos(p.a) * p.r, cy + Math.sin(p.a) * p.r * 0.8);
+            c.stroke();
+          }
+          // Eruption: big bright fragments blasted out right after the flip
+          if (fd < 2.5) {
+            for (let i = 0; i < 140; i++) {
+              const a = i * 2.399, sp = 250 + (i * 37 % 100) * 6;
+              const d = rh + sp * (1 - Math.exp(-fd * 1.4)) / 1.4;
+              const sz = 2 + (i % 4);
+              c.globalAlpha = Math.max(0, 1 - fd / 2.5);
+              c.fillStyle = i % 3 ? '#ffffff' : '#bfe0ff';
+              c.fillRect(cx + Math.cos(a) * d - sz / 2, cy + Math.sin(a) * d * 0.8 - sz / 2, sz, sz);
+            }
+          }
+          // Newborn stars twinkling across the sky
+          c.fillStyle = '#ffffff';
+          for (const b of born) {
+            c.globalAlpha = 0.5 + 0.4 * Math.sin(t * 3 + b.ph);
+            c.fillRect(b.x, b.y, b.s, b.s);
+          }
+          // Reverse disk: white-blue, spinning the other way
+          for (const p of disk) {
+            p.a -= dt * (2.2 / Math.sqrt(p.r)) * 1.6;
+            c.globalAlpha = 0.85 * k;
+            c.fillStyle = p.hot > 0.6 ? '#ffffff' : '#9fd0ff';
+            c.fillRect(cx + Math.cos(p.a) * p.r * rh, cy + Math.sin(p.a) * p.r * rh * 0.28, p.s, p.s);
+          }
+          // Rings of light expanding out
+          for (let i = 0; i < 4; i++) {
+            const s = ((fd * 0.5 + i / 4) % 1);
+            c.globalAlpha = (1 - s) * 0.5 * k;
+            c.strokeStyle = '#ffffff';
+            c.lineWidth = 2 + (1 - s) * 3;
+            c.beginPath();
+            c.arc(cx, cy, rh + s * M * 0.9, 0, Math.PI * 2);
+            c.stroke();
+          }
+          // Light rays
+          for (let i = 0; i < 12; i++) {
+            const a = i / 12 * Math.PI * 2 + t * 0.15;
+            c.globalAlpha = 0.12 * k;
+            c.fillStyle = '#ffffff';
+            c.beginPath();
+            c.moveTo(cx, cy);
+            c.lineTo(cx + Math.cos(a - 0.04) * M * 1.4, cy + Math.sin(a - 0.04) * M * 1.4);
+            c.lineTo(cx + Math.cos(a + 0.04) * M * 1.4, cy + Math.sin(a + 0.04) * M * 1.4);
+            c.closePath();
+            c.fill();
+          }
+          // The white hole itself
+          const breathe = 1 + Math.sin(t * 3) * 0.05;
+          glow(c, cx, cy, rh * 3.5 * breathe, '170,210,255', 0.6);
+          c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = 1;
+          c.fillStyle = '#ffffff';
+          c.beginPath();
+          c.arc(cx, cy, rh * breathe, 0, Math.PI * 2);
+          c.fill();
+          c.globalCompositeOperation = 'lighter';
+          glow(c, cx, cy, rh * 1.6 * breathe, '255,255,255', 0.9);
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
   return { setup, has, play, tap, get active() { return running; } };
 })();

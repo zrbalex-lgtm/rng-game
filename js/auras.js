@@ -75,6 +75,8 @@ const AURAS = [
   { id: 'bounded_unbound', name: 'Bounded: Unbound', chance: 100000 * MUTATION_ODDS, tier: 'phenomenal', mutationOf: 'bounded' },
   { id: 'hollowpurple_overload', name: 'Hollow Purple: Overload', chance: 1000000 * MUTATION_ODDS, tier: 'transcendent', mutationOf: 'hollowpurple' },
   { id: 'nuclear_meltdown', name: 'Nuclear: Meltdown', chance: 48000 * MUTATION_ODDS, tier: 'cosmic', mutationOf: 'nuclear' },
+  { id: 'singularity_collapse', name: 'Galaxy: Collapse', chance: 16384 * MUTATION_ODDS, tier: 'cosmic', mutationOf: 'singularity' },
+  { id: 'blackhole_whitehole', name: 'Black Hole: White Hole', chance: 30000 * MUTATION_ODDS, tier: 'cosmic', mutationOf: 'blackhole' },
 
   // Event-only: can drop only during a Glitch event (see events.js)
   { id: 'glitch',       name: 'Glitch',        chance: 404404404, tier: 'glitched', event: 'glitch' }
