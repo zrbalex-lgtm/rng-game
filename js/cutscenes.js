@@ -76,6 +76,7 @@ const Cutscene = (() => {
 
     overlay.style.setProperty('--c', TIERS[aura.tier].color);
     nameEl.textContent = aura.name;
+    nameEl.style.display = scene.hideName ? 'none' : '';
     subEl.textContent = `${TIERS[aura.tier].label} · ${formatChance(aura.chance)}`;
     teaserEl.textContent = scene.teaser || '';
     // Hide leftover text instantly (no fade) so the previous cutscene's name never shows
@@ -3665,7 +3666,14 @@ const Cutscene = (() => {
   //   7.0  warp speed: light streaks, a dark core with a split-color rim appears
   //   9.0  everything freezes and the frozen picture corrupts itself
   //   9.45 black - only one green pixel remains: the core of the void
-  // PART 2 (10-20 s) will continue from the single pixel.
+  // PART 2 (10-20 s):
+  //   9.9  the pixel beats like a heart, sending waves through a grid of dead pixels
+  //   11.6 the screen's pixels are ripped loose and pulled into a growing pixel core,
+  //        "COMPILING GLITCH.EXE" gets stuck at 99%... ERR
+  //   13.6 everything implodes into one point, a moment of black
+  //   14.0 DETONATION: flash, triple split-color shockwaves, fragments flying at you
+  //   14.4 the Glitch is born: spinning pixel sphere, orbiting code rings, circuit traces
+  //   17.2 the sphere's pixels fly into place and spell GLITCH
   // =====================================================================
   SCENES.glitch = () => {
     const T_TYPE = 0.2, T_SHATTER = 1.8, T_BREAK = 4.6, T_WARP = 7.0, T_FREEZE = 9.0, T_DARK = 9.45;
@@ -3779,9 +3787,405 @@ const Cutscene = (() => {
       p.col = Math.random() < 0.6 ? '#ffffff' : Math.random() < 0.5 ? '#b6ff00' : '#2be4ff';
     }
 
+    // =====================================================================
+    // PART 2 (9.45-20 s)
+    // =====================================================================
+    const T_GATHER = 11.6, T_IMPLODE = 13.6, T_BOOM = 14.0, T_BORN = 14.4, T_MORPH = 17.2, T_WORD = 18.4;
+    const BEATS = [9.9, 10.55, 11.05, 11.4];
+    const CELL = 16;
+
+    // 5x7 pixel font for the final word
+    const FONT = {
+      G: ['.###.', '#....', '#....', '#.###', '#...#', '#...#', '.###.'],
+      L: ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
+      I: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '#####'],
+      T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
+      C: ['.####', '#....', '#....', '#....', '#....', '#....', '.####'],
+      H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#']
+    };
+
+    let field = null, frags = [], sphere = [], wordCells = [], traces = [], p2Ready = false;
+
+    function setupPart2() {
+      p2Ready = true;
+      // Grid of "dead pixels" covering the screen
+      field = [];
+      const cols = Math.ceil(W / CELL), rows = Math.ceil(H / CELL);
+      const dmax = Math.hypot(W, H) / 2;
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const px = x * CELL + CELL / 2, py = y * CELL + CELL / 2;
+          const d = Math.hypot(px - cx, py - cy) / dmax;
+          field.push({ x: px, y: py, d, ph: Math.random() * 6.28, col: PALETTE[Math.floor(Math.random() * 3)] });
+        }
+      }
+      // Explosion fragments
+      frags = [];
+      for (let i = 0; i < 650; i++) {
+        const a = Math.random() * Math.PI * 2;
+        frags.push({ a, v: 120 + Math.pow(Math.random(), 0.5) * 900, s: 2 + Math.random() * 5, col: PALETTE[Math.floor(Math.random() * PALETTE.length)], streak: Math.random() < 0.25 });
+      }
+      // The word GLITCH in cells (centered)
+      const word = 'GLITCH';
+      const cell = Math.min(10, Math.floor((W * 0.86) / (word.length * 6 - 1)));
+      const totalW = (word.length * 6 - 1) * cell, totalH = 7 * cell;
+      wordCells = [];
+      [...word].forEach((ch, li) => {
+        FONT[ch].forEach((row, ry) => {
+          [...row].forEach((v, rx) => {
+            if (v === '#') wordCells.push({ x: cx - totalW / 2 + (li * 6 + rx) * cell + cell / 2, y: cy - totalH / 2 + ry * cell + cell / 2, s: cell - 1 });
+          });
+        });
+      });
+      // Pixel sphere (evenly spread points); the first ones become the letters later
+      sphere = [];
+      const N = 340;
+      for (let i = 0; i < N; i++) {
+        const yy = 1 - (i / (N - 1)) * 2;
+        const r = Math.sqrt(1 - yy * yy);
+        const th = i * 2.39996;
+        sphere.push({ x: Math.cos(th) * r, y: yy, z: Math.sin(th) * r, cell: wordCells[i % wordCells.length], main: i < wordCells.length, out: Math.random() * Math.PI * 2 });
+      }
+      // Circuit-board traces growing out from the core (right angles and diagonals only)
+      traces = [];
+      for (let i = 0; i < 16; i++) {
+        const dir0 = i * (Math.PI / 8);
+        const pts = [[cx + Math.cos(dir0) * M * 0.26, cy + Math.sin(dir0) * M * 0.26]];
+        let dir = Math.round(dir0 / (Math.PI / 4)) * (Math.PI / 4);
+        for (let k = 0; k < 8; k++) {
+          if (k > 0 && Math.random() < 0.55) dir += (Math.random() < 0.5 ? 1 : -1) * Math.PI / 4;
+          const len = 18 + Math.random() * 46;
+          const [lx, ly] = pts[pts.length - 1];
+          pts.push([lx + Math.cos(dir) * len, ly + Math.sin(dir) * len]);
+        }
+        let total = 0;
+        const seg = [];
+        for (let k = 1; k < pts.length; k++) {
+          const l = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+          seg.push(l);
+          total += l;
+        }
+        traces.push({ pts, seg, total, delay: Math.random() * 0.8, speed: 0.6 + Math.random() * 0.6 });
+      }
+    }
+
+    // Point at distance d along a trace
+    function traceAt(tr, d) {
+      let rest = d;
+      for (let k = 0; k < tr.seg.length; k++) {
+        if (rest <= tr.seg[k]) {
+          const f = rest / tr.seg[k], a = tr.pts[k], b = tr.pts[k + 1];
+          return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, k];
+        }
+        rest -= tr.seg[k];
+      }
+      const last = tr.pts[tr.pts.length - 1];
+      return [last[0], last[1], tr.seg.length];
+    }
+
+    function drawTraces(c, t, grow) {
+      c.lineCap = 'square';
+      for (const tr of traces) {
+        const k = clamp((grow - tr.delay * 0.4) / 0.8, 0, 1);
+        if (k <= 0) continue;
+        const [ex, ey, segN] = traceAt(tr, tr.total * k);
+        for (const [lw, al] of [[5, 0.18], [1.6, 0.9]]) {
+          c.lineWidth = lw;
+          c.globalAlpha = al;
+          c.strokeStyle = '#b6ff00';
+          c.beginPath();
+          c.moveTo(tr.pts[0][0], tr.pts[0][1]);
+          for (let i = 1; i <= segN && i < tr.pts.length; i++) c.lineTo(tr.pts[i][0], tr.pts[i][1]);
+          c.lineTo(ex, ey);
+          c.stroke();
+        }
+        // Little pads at the bends and the end
+        c.globalAlpha = 0.9;
+        c.fillStyle = '#e8ffb0';
+        for (let i = 1; i <= segN && i < tr.pts.length; i++) c.fillRect(tr.pts[i][0] - 2, tr.pts[i][1] - 2, 4, 4);
+        c.fillRect(ex - 3, ey - 3, 6, 6);
+        // Data pulse racing outward along the finished trace
+        if (k >= 1) {
+          const pd = ((t * tr.speed * 180) % (tr.total + 60)) - 30;
+          if (pd > 0 && pd < tr.total) {
+            const [px, py] = traceAt(tr, pd);
+            glow(c, px, py, 10, '230,255,180', 0.9);
+          }
+        }
+      }
+      c.lineCap = 'butt';
+      c.globalAlpha = 1;
+    }
+
+    function part2(c, t, dt, width, height) {
+      if (!p2Ready) setupPart2();
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+      const boomD = t - T_BOOM;
+      c.fillStyle = t >= T_BOOM && boomD < 1.2 ? 'rgba(0,0,0,0.35)' : '#000';
+      c.fillRect(0, 0, width, height);
+
+      // Shake
+      let shake = 0;
+      BEATS.forEach(b => { const d = t - b; if (d >= 0 && d < 0.18) shake = Math.max(shake, 3 * (1 - d / 0.18)); });
+      if (t >= T_GATHER && t < T_IMPLODE) shake = Math.max(shake, 1 + prog(t, T_GATHER, T_IMPLODE) * 7);
+      if (boomD >= 0) shake = Math.max(shake, 22 * Math.max(0, 1 - boomD / 1.6));
+      c.save();
+      if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+      c.globalCompositeOperation = 'lighter';
+
+      // ---------- Awakening: heartbeat + waves through the dead pixels ----------
+      if (t < T_GATHER) {
+        let beat = 0, wave = -1;
+        BEATS.forEach(b => {
+          const d = t - b;
+          if (d >= 0 && d < 0.35) beat = Math.max(beat, 1 - d / 0.35);
+          if (d >= 0 && d < 1.0) wave = Math.max(wave, d / 1.0);
+        });
+        const vis = prog(t, T_DARK, T_DARK + 0.3);
+        // Dead pixels light up as the wave passes them
+        for (const f of field) {
+          let a = 0.03 + 0.03 * Math.sin(t * 3 + f.ph);
+          if (wave >= 0) a += Math.max(0, 0.6 - Math.abs(f.d - wave) * 8) * (1 - wave);
+          if (a < 0.02) continue;
+          c.globalAlpha = a * vis;
+          c.fillStyle = f.col;
+          c.fillRect(f.x - CELL / 2 + 1, f.y - CELL / 2 + 1, CELL - 2, CELL - 2);
+        }
+        glow(c, cx, cy, (20 + beat * 60) * vis, LIME, (0.5 + beat * 0.5) * vis);
+        c.globalAlpha = vis;
+        c.fillStyle = '#efffc0';
+        const ps = 4 + beat * 4;
+        c.fillRect(cx - ps / 2, cy - ps / 2, ps, ps);
+        // Terminal line: "void detected" glitches into "it is awake"
+        const msg = t < 10.7 ? '> void detected' : '> it is awake';
+        const n = t < 10.7 ? Math.max(0, Math.floor((t - T_DARK - 0.15) * 26)) : Math.max(0, Math.floor((t - 10.7) * 26));
+        if (n > 0) {
+          let txt = msg.slice(0, n);
+          if (t > 10.5 && t < 10.75) txt = txt.split('').map(ch => (Math.random() < 0.5 ? GLYPHS[Math.floor(Math.random() * GLYPHS.length)] : ch)).join('');
+          c.font = 'bold 16px monospace';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.globalCompositeOperation = 'source-over';
+          splitText(c, txt, cx, cy + 52, 1.4 + (t > 10.5 && t < 10.75 ? 5 : 0), 0.95 * (1 - prog(t, 11.3, T_GATHER)));
+          c.globalCompositeOperation = 'lighter';
+          c.textAlign = 'start';
+          c.textBaseline = 'alphabetic';
+        }
+      }
+
+      // ---------- Gathering: the screen's pixels are pulled into the core ----------
+      if (t >= T_GATHER && t < T_IMPLODE + 0.25) {
+        const g = prog(t, T_GATHER, T_IMPLODE);
+        for (const f of field) {
+          // Edges first, then inward
+          const start = T_GATHER + (1 - f.d) * 1.5;
+          const k = ease.inCubic(clamp((t - start) / 0.55, 0, 1));
+          if (k >= 1) continue;
+          const x = f.x + (cx - f.x) * k, y = f.y + (cy - f.y) * k;
+          const s = (CELL - 2) * (1 - k * 0.8);
+          c.globalAlpha = (t >= start ? 0.85 : 0.08 + 0.05 * Math.sin(t * 6 + f.ph));
+          c.fillStyle = f.col;
+          c.fillRect(x - s / 2, y - s / 2, s, s);
+        }
+        // Pixel ball core: grows, then implodes
+        const imp = ease.inCubic(prog(t, T_IMPLODE, T_BOOM - 0.1));
+        const R = M * (0.04 + g * 0.16) * (1 - imp);
+        if (R > 1) {
+          glow(c, cx, cy, R * 2.6, LIME, 0.5);
+          const step = 7;
+          for (let y = -R; y <= R; y += step) {
+            for (let x = -R; x <= R; x += step) {
+              if (x * x + y * y > R * R) continue;
+              const fl = Math.random();
+              c.globalAlpha = 0.6 + fl * 0.4;
+              c.fillStyle = fl < 0.08 ? '#ff2bd6' : fl < 0.16 ? '#2be4ff' : fl < 0.5 ? '#efffc0' : '#b6ff00';
+              c.fillRect(cx + x - step / 2 + 0.5, cy + y - step / 2 + 0.5, step - 1, step - 1);
+            }
+          }
+        }
+        // Loading bar under the core: stuck at 99%... then ERR
+        if (t < T_IMPLODE) {
+          const pct = t < 13.0 ? Math.floor(ease.outCubic(prog(t, T_GATHER + 0.2, 13.0)) * 99) : 99;
+          const err = t > 13.25;
+          const filled = Math.round((pct / 100) * 14);
+          const bar = '▓'.repeat(filled) + '░'.repeat(14 - filled);
+          c.font = 'bold 14px monospace';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.globalCompositeOperation = 'source-over';
+          splitText(c, 'COMPILING GLITCH.EXE', cx, cy + M * 0.32, 1.5 + g * 3, 0.9);
+          if (err && Math.sin(t * 40) > -0.3) {
+            c.globalAlpha = 1;
+            c.fillStyle = '#ff2b6b';
+            c.fillText(`${bar}  ERR`, cx + (Math.random() - 0.5) * 6, cy + M * 0.32 + 22);
+          } else if (!err) {
+            splitText(c, `${bar}  ${pct}%`, cx, cy + M * 0.32 + 22, 1, 0.9);
+          }
+          c.globalCompositeOperation = 'lighter';
+          c.textAlign = 'start';
+          c.textBaseline = 'alphabetic';
+        }
+        if (imp > 0) glow(c, cx, cy, 8 + (1 - imp) * 30, '255,255,255', 1);
+      }
+
+      // ---------- Detonation ----------
+      if (boomD >= 0) {
+        // Fragments exploding toward the camera
+        if (boomD < 3.5) {
+          for (const f of frags) {
+            const life = boomD;
+            const dist = f.v * (1 - Math.exp(-life * 1.6)) / 1.6;
+            const x = cx + Math.cos(f.a) * dist, y = cy + Math.sin(f.a) * dist;
+            const s = f.s * (1 + life * 2.2);
+            c.globalAlpha = Math.max(0, 1 - life / 3.5);
+            if (f.streak) {
+              c.strokeStyle = f.col;
+              c.lineWidth = 1.5;
+              c.beginPath();
+              c.moveTo(cx + Math.cos(f.a) * dist * 0.75, cy + Math.sin(f.a) * dist * 0.75);
+              c.lineTo(x, y);
+              c.stroke();
+            } else {
+              c.fillStyle = f.col;
+              c.fillRect(x - s / 2, y - s / 2, s, s);
+            }
+          }
+        }
+        // Triple shockwaves in split colors
+        for (let i = 0; i < 3; i++) {
+          const k = prog(boomD - i * 0.14, 0, 1.4);
+          if (k <= 0 || k >= 1) continue;
+          const r = k * Math.hypot(width, height) * 0.75;
+          c.lineWidth = 6 * (1 - k) + 1;
+          for (const [col, ox] of [['#ff2b6b', -5], ['#2be4ff', 5], ['#efffc0', 0]]) {
+            c.globalAlpha = (1 - k) * 0.85;
+            c.strokeStyle = col;
+            c.beginPath();
+            c.arc(cx + ox * (1 - k), cy, r, 0, Math.PI * 2);
+            c.stroke();
+          }
+        }
+        // White-hot center fading
+        const hot = 1 - prog(boomD, 0, 0.9);
+        if (hot > 0) glow(c, cx, cy, M * (0.3 + (1 - hot) * 0.5), '240,255,210', hot);
+        c.globalAlpha = 1;
+      }
+
+      // ---------- Glitch is born: pixel sphere, orbits, circuits ----------
+      if (t >= T_BORN) {
+        const born = ease.outCubic(prog(t, T_BORN, T_BORN + 1.2));
+        const morph = ease.inOut(prog(t, T_MORPH, T_WORD));
+        const R = M * 0.22 * born;
+
+        // Faint twinkling dead-pixel background
+        for (let i = 0; i < field.length; i += 3) {
+          const f = field[i];
+          const a = Math.max(0, Math.sin(t * 2 + f.ph * 3) - 0.85) * 2;
+          if (a <= 0) continue;
+          c.globalAlpha = a * 0.5;
+          c.fillStyle = f.col;
+          c.fillRect(f.x - CELL / 2 + 1, f.y - CELL / 2 + 1, CELL - 2, CELL - 2);
+        }
+
+        // Circuit traces spreading out
+        drawTraces(c, t, prog(t, T_BORN + 0.3, T_BORN + 2.6) * 1.8);
+
+        // Glow behind the sphere / word
+        glow(c, cx, cy, M * 0.55 * born, LIME, 0.3 + 0.1 * Math.sin(t * 3));
+
+        // Orbit rings of code (fade out during the morph)
+        if (morph < 1) {
+          for (let ring = 0; ring < 3; ring++) {
+            const tilt = [0.35, -0.5, 1.2][ring];
+            const rr = R * (1.35 + ring * 0.22);
+            for (let i = 0; i < 22; i++) {
+              const a = i / 22 * Math.PI * 2 + t * (1.2 + ring * 0.5) * (ring % 2 ? -1 : 1);
+              const ex = Math.cos(a) * rr, ey = Math.sin(a) * rr * 0.32;
+              const x = cx + ex * Math.cos(tilt) - ey * Math.sin(tilt);
+              const y = cy + ex * Math.sin(tilt) + ey * Math.cos(tilt);
+              c.globalAlpha = born * (1 - morph) * (Math.sin(a) > 0 ? 0.95 : 0.4);
+              glyph(c, (i * 5 + ring * 3 + Math.floor(t * 12)) % GLYPHS.length, i % 5 === 0 ? 1 : 0, x, y, 12);
+            }
+          }
+        }
+
+        // The pixel sphere, sliced by glitches, then flying into the word
+        const ay = t * 1.1, ax = Math.sin(t * 0.7) * 0.5;
+        const sliceY = Math.random() < 0.35 ? cy + (Math.random() - 0.5) * R * 2 : null;
+        const sliceH = 8 + Math.random() * 20, sliceDX = (Math.random() - 0.5) * 30;
+        for (const p of sphere) {
+          // Rotate
+          let x1 = p.x * Math.cos(ay) - p.z * Math.sin(ay);
+          let z1 = p.x * Math.sin(ay) + p.z * Math.cos(ay);
+          let y1 = p.y * Math.cos(ax) - z1 * Math.sin(ax);
+          let z2 = p.y * Math.sin(ax) + z1 * Math.cos(ax);
+          const f = 2.6 / (z2 + 3);
+          let sx = cx + x1 * R * f, sy = cy + y1 * R * f;
+          if (sliceY !== null && Math.abs(sy - sliceY) < sliceH) sx += sliceDX;
+          let size = 2 + (1 - z2) * 2.2;
+          let alpha = 0.35 + (1 - (z2 + 1) / 2) * 0.65;
+          let col = z2 < -0.3 ? '#efffc0' : z2 < 0.4 ? '#b6ff00' : '#4f7a00';
+          if (morph > 0) {
+            if (p.main) {
+              // Fly to its letter cell
+              sx += (p.cell.x - sx) * morph;
+              sy += (p.cell.y - sy) * morph;
+              size += (p.cell.s - size) * morph;
+              alpha += (1 - alpha) * morph;
+              if (morph > 0.6) col = '#b6ff00';
+            } else {
+              // Extra points burst away as sparks
+              const d = morph * M * 0.9;
+              sx += Math.cos(p.out) * d;
+              sy += Math.sin(p.out) * d;
+              alpha *= 1 - morph;
+            }
+          }
+          if (alpha <= 0.01) continue;
+          c.globalAlpha = alpha * born;
+          c.fillStyle = col;
+          c.fillRect(sx - size / 2, sy - size / 2, size, size);
+        }
+
+        // The finished word: red/cyan ghosts and glitch jumps
+        if (t >= T_WORD) {
+          const w = prog(t, T_WORD, T_WORD + 0.4);
+          const jump = Math.random() < 0.12 ? (Math.random() - 0.5) * 14 : 0;
+          for (const [col, ox, al] of [['#ff2b6b', -4, 0.55], ['#2be4ff', 4, 0.55]]) {
+            c.globalAlpha = al * w;
+            c.fillStyle = col;
+            for (const cell of wordCells) c.fillRect(cell.x - cell.s / 2 + ox + jump, cell.y - cell.s / 2, cell.s, cell.s);
+          }
+          c.globalAlpha = w;
+          c.fillStyle = '#efffc0';
+          for (const cell of wordCells) c.fillRect(cell.x - cell.s / 2 + jump * 0.5 + 1.5, cell.y - cell.s / 2 + 1.5, cell.s - 3, cell.s - 3);
+          const pulse = 1 + Math.sin((t - T_WORD) * 4) * 0.08;
+          glow(c, cx, cy, M * 0.4 * pulse, LIME, 0.35 * w);
+        }
+        c.globalAlpha = 1;
+      }
+
+      c.restore();
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = 'source-over';
+
+      // Screen tears: heavy at the blast, then now and then
+      let tears = 0, shift = 0;
+      if (boomD >= 0 && boomD < 0.8) { tears = 8; shift = 50 * (1 - boomD / 0.8) + 10; }
+      else if (t >= T_GATHER && t < T_IMPLODE && Math.random() < 0.4) { tears = 2; shift = 14; }
+      else if (t >= T_BORN && Math.random() < 0.07) { tears = 2 + Math.floor(Math.random() * 3); shift = 18; }
+      else if (Math.abs(t - T_WORD) < 0.12) { tears = 6; shift = 30; }
+      if (tears) tear(c, tears, shift);
+      screenTexture(c);
+    }
+
     return {
-      textAt: 10.6,        // temporary ending until part 2 exists
-      autoCloseAt: 26,
+      flashAt: 14.0,
+      flashColor: '#efffc0',
+      textAt: 18.9,
+      hideName: true,       // the pixel word drawn on the canvas is the title
+      autoCloseAt: 32,
 
       init(width, height) {
         layout(width, height);
@@ -3820,33 +4224,9 @@ const Cutscene = (() => {
           return;
         }
 
-        // ================= DARK: one pixel left =================
+        // ================= PART 2: from one pixel to the Glitch aura =================
         if (t >= T_DARK) {
-          c.globalCompositeOperation = 'source-over';
-          c.globalAlpha = 1;
-          c.fillStyle = '#000';
-          c.fillRect(0, 0, width, height);
-          c.globalCompositeOperation = 'lighter';
-          const k = prog(t, T_DARK, T_DARK + 0.3);
-          const beat = 0.6 + 0.4 * Math.sin((t - T_DARK) * 9);
-          glow(c, cx, cy, 26 * k * beat, LIME, 0.7 * k);
-          c.fillStyle = '#e8ffb0';
-          c.globalAlpha = k;
-          c.fillRect(Math.round(cx) - 2, Math.round(cy) - 2, 4, 4);
-          // "> void detected" types itself under the pixel
-          const msg = '> void detected';
-          const n = Math.max(0, Math.floor((t - T_DARK - 0.15) * 26));
-          if (n > 0) {
-            c.font = 'bold 16px monospace';
-            c.textAlign = 'center';
-            c.textBaseline = 'middle';
-            c.globalCompositeOperation = 'source-over';
-            splitText(c, msg.slice(0, n), cx, cy + 52, 1.4, 0.95);
-            c.textAlign = 'start';
-            c.textBaseline = 'alphabetic';
-          }
-          c.globalAlpha = 1;
-          c.globalCompositeOperation = 'source-over';
+          part2(c, t, dt, width, height);
           return;
         }
 
