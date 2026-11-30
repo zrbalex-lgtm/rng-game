@@ -3654,5 +3654,437 @@ const Cutscene = (() => {
     };
   };
 
+  // =====================================================================
+  // Scene: Glitch (event-only, shown as 1 in 404,404,404) - the best one.
+  // Story: falling through the layers of a digital void.
+  // PART 1 (0-10 s):
+  //   0.2  a terminal types "signal lost / entering the void", then cracks
+  //   1.8  the text shatters and we drop into a spinning tunnel of code
+  //   4.6  LAYER BREACH: a scan line rips through, the code bursts into pixels
+  //   4.7  free fall through a pixel storm, crashing through grid layers
+  //   7.0  warp speed: light streaks, a dark core with a split-color rim appears
+  //   9.0  everything freezes and the frozen picture corrupts itself
+  //   9.45 black - only one green pixel remains: the core of the void
+  // PART 2 (10-20 s) will continue from the single pixel.
+  // =====================================================================
+  SCENES.glitch = () => {
+    const T_TYPE = 0.2, T_SHATTER = 1.8, T_BREAK = 4.6, T_WARP = 7.0, T_FREEZE = 9.0, T_DARK = 9.45;
+    const GLYPHS = '0123456789ABCDEF<>/{}[]#$%&*+=?!';
+    const LIME = '182,255,0';
+    const PALETTE = ['#b6ff00', '#2be4ff', '#ff2bd6', '#ffffff', '#6dff7a'];
+    const LINES = ['> signal lost', '> entering the void_'];
+    let W, H, cx, cy, M, F;
+    let atlas = null;           // pre-rendered glyphs: row 0 lime, row 1 white
+    let tunnel = [], shards = [], cubes = [], streaks = [], hexRows = [];
+    let shattered = false;
+    let vignette = null;
+    // Single-frame "subliminal" words flashing while falling [time, word]
+    const FLASHES = [[2.55, 'ERROR'], [3.2, 'NULL'], [3.85, 'VOID'], [5.15, '404'], [5.85, 'FATAL'], [6.55, 'NULL'], [7.5, 'ERROR'], [8.15, 'VOID'], [8.75, 'GLITCH']];
+    const flashPos = FLASHES.map(() => [(Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3]);
+
+    function layout(width, height) {
+      W = width; H = height; cx = width / 2; cy = height * 0.44; M = Math.min(width, height); F = M * 0.9;
+      vignette = null; // rebuilt for the new size
+    }
+
+    // CRT scanlines + dark corners over the whole picture
+    function screenTexture(c) {
+      c.save();
+      c.setTransform(c.canvas.width / W, 0, 0, c.canvas.width / W, 0, 0);
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 0.13;
+      c.fillStyle = '#000';
+      for (let y = 0; y < H; y += 3) c.fillRect(0, y, W, 1);
+      if (!vignette) {
+        vignette = c.createRadialGradient(W / 2, H / 2, M * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+        vignette.addColorStop(0, 'rgba(0,0,0,0)');
+        vignette.addColorStop(1, 'rgba(0,0,0,0.75)');
+      }
+      c.globalAlpha = 1;
+      c.fillStyle = vignette;
+      c.fillRect(0, 0, W, H);
+      c.restore();
+    }
+
+    function buildAtlas() {
+      atlas = document.createElement('canvas');
+      atlas.width = GLYPHS.length * 32;
+      atlas.height = 64;
+      const g = atlas.getContext('2d');
+      g.font = 'bold 26px monospace';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      for (let i = 0; i < GLYPHS.length; i++) {
+        g.fillStyle = '#b6ff00';
+        g.fillText(GLYPHS[i], i * 32 + 16, 16);
+        g.fillStyle = '#f4ffe0';
+        g.fillText(GLYPHS[i], i * 32 + 16, 48);
+      }
+    }
+
+    // Draws glyph i (row 0 lime / 1 white) centered at x,y with size s
+    function glyph(c, i, row, x, y, s) {
+      c.drawImage(atlas, i * 32, row * 32, 32, 32, x - s / 2, y - s / 2, s, s);
+    }
+
+    // Screen tear: copies horizontal strips of the finished frame sideways
+    function tear(c, n, shift) {
+      const cv = c.canvas, k = cv.width / W;
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+      for (let i = 0; i < n; i++) {
+        const sy = Math.floor(Math.random() * cv.height);
+        const sh = Math.min(Math.floor((3 + Math.random() * 38) * k), cv.height - sy);
+        if (sh <= 0) continue;
+        const dx = Math.round((Math.random() - 0.5) * 2 * shift * k);
+        c.drawImage(cv, 0, sy, cv.width, sh, dx, sy, cv.width, sh);
+      }
+      c.restore();
+    }
+
+    // Text with red / cyan copies split sideways
+    function splitText(c, text, x, y, split, alpha) {
+      c.globalAlpha = alpha * 0.8;
+      c.fillStyle = '#ff2b6b';
+      c.fillText(text, x - split, y);
+      c.fillStyle = '#2be4ff';
+      c.fillText(text, x + split, y);
+      c.globalAlpha = alpha;
+      c.fillStyle = '#b6ff00';
+      c.fillText(text, x, y);
+    }
+
+    function spawnTunnel(p, far) {
+      const col = Math.floor(Math.random() * 28);
+      p.th = col / 28 * Math.PI * 2 + (Math.random() - 0.5) * 0.04;
+      p.z = far ? 6 + Math.random() * 1.5 : 0.3 + Math.random() * 6;
+      p.g = Math.floor(Math.random() * GLYPHS.length);
+      p.head = Math.random() < 0.12;
+    }
+
+    function spawnCube(p, far) {
+      p.x = (Math.random() - 0.5) * 4;
+      p.y = (Math.random() - 0.5) * 4;
+      p.z = far ? 5 + Math.random() * 2 : 0.4 + Math.random() * 6.5;
+      p.s = 0.03 + Math.random() * 0.07;
+      p.col = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+    }
+
+    function spawnStreak(p) {
+      p.a = Math.random() * Math.PI * 2;
+      p.r = 4 + Math.random() * 30;
+      p.v = 1.5 + Math.random() * 2.5;
+      p.col = Math.random() < 0.6 ? '#ffffff' : Math.random() < 0.5 ? '#b6ff00' : '#2be4ff';
+    }
+
+    return {
+      textAt: 10.6,        // temporary ending until part 2 exists
+      autoCloseAt: 26,
+
+      init(width, height) {
+        layout(width, height);
+        buildAtlas();
+        tunnel = [];
+        for (let i = 0; i < 560; i++) { const p = {}; spawnTunnel(p, false); tunnel.push(p); }
+        cubes = [];
+        for (let i = 0; i < 420; i++) { const p = {}; spawnCube(p, false); cubes.push(p); }
+        streaks = [];
+        for (let i = 0; i < 240; i++) { const p = {}; spawnStreak(p); p.r = 4 + Math.random() * M; streaks.push(p); }
+        hexRows = [];
+        for (let i = 0; i < 9; i++) {
+          let s = '';
+          for (let k = 0; k < 40; k++) s += GLYPHS[Math.floor(Math.random() * 16)] + (k % 4 === 3 ? ' ' : '');
+          hexRows.push({ text: s, y: (i + 0.5) / 9, v: (i % 2 ? 1 : -1) * (40 + Math.random() * 60) });
+        }
+        shards = [];
+        shattered = false;
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        // ================= FREEZE: the last frame corrupts itself =================
+        if (t >= T_FREEZE && t < T_DARK) {
+          const k = prog(t, T_FREEZE, T_DARK);
+          tear(c, 4 + Math.round(k * 10), 6 + k * 40);
+          // Blocks of the picture drop out
+          c.globalCompositeOperation = 'source-over';
+          for (let i = 0; i < 2 + k * 8; i++) {
+            c.globalAlpha = 0.9;
+            c.fillStyle = Math.random() < 0.7 ? '#000' : PALETTE[Math.floor(Math.random() * 3)];
+            c.fillRect(Math.random() * width, Math.random() * height, 10 + Math.random() * 80, 4 + Math.random() * 30);
+          }
+          c.globalAlpha = 1;
+          return;
+        }
+
+        // ================= DARK: one pixel left =================
+        if (t >= T_DARK) {
+          c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = 1;
+          c.fillStyle = '#000';
+          c.fillRect(0, 0, width, height);
+          c.globalCompositeOperation = 'lighter';
+          const k = prog(t, T_DARK, T_DARK + 0.3);
+          const beat = 0.6 + 0.4 * Math.sin((t - T_DARK) * 9);
+          glow(c, cx, cy, 26 * k * beat, LIME, 0.7 * k);
+          c.fillStyle = '#e8ffb0';
+          c.globalAlpha = k;
+          c.fillRect(Math.round(cx) - 2, Math.round(cy) - 2, 4, 4);
+          // "> void detected" types itself under the pixel
+          const msg = '> void detected';
+          const n = Math.max(0, Math.floor((t - T_DARK - 0.15) * 26));
+          if (n > 0) {
+            c.font = 'bold 16px monospace';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.globalCompositeOperation = 'source-over';
+            splitText(c, msg.slice(0, n), cx, cy + 52, 1.4, 0.95);
+            c.textAlign = 'start';
+            c.textBaseline = 'alphabetic';
+          }
+          c.globalAlpha = 1;
+          c.globalCompositeOperation = 'source-over';
+          return;
+        }
+
+        // ================= Background: trails while moving =================
+        const moving = t >= T_SHATTER;
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = moving ? 'rgba(0,0,0,0.34)' : '#000';
+        c.fillRect(0, 0, width, height);
+
+        // Camera shake: on the breach and growing during warp
+        let shake = 0;
+        const bd = t - T_BREAK;
+        if (bd >= 0 && bd < 0.6) shake = 14 * (1 - bd / 0.6);
+        if (t >= T_WARP) shake = Math.max(shake, 2 + prog(t, T_WARP, T_FREEZE) * 7);
+        c.save();
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+
+        // ================= 1. Terminal intro =================
+        if (t < T_SHATTER) {
+          c.font = 'bold 21px monospace';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          const crack = prog(t, 1.2, T_SHATTER);
+          let charsLeft = Math.floor((t - T_TYPE) * 24);
+          LINES.forEach((ln, i) => {
+            const n = Math.max(0, Math.min(ln.length, charsLeft));
+            charsLeft -= ln.length + 3;
+            if (n <= 0) return;
+            let txt = ln.slice(0, n);
+            // Random characters flip into garbage as it cracks
+            if (crack > 0) txt = txt.split('').map(ch => (Math.random() < crack * 0.35 ? GLYPHS[Math.floor(Math.random() * GLYPHS.length)] : ch)).join('');
+            const typing = n < ln.length || i === LINES.length - 1;
+            const cursor = typing && Math.sin(t * 14) > 0 ? '█' : ' ';
+            splitText(c, txt + cursor, cx + (Math.random() - 0.5) * crack * 6, cy - 18 + i * 34, 1 + crack * 6, 1);
+          });
+          c.textAlign = 'start';
+          c.textBaseline = 'alphabetic';
+          c.restore();
+          if (crack > 0) tear(c, Math.round(crack * 6), 4 + crack * 22);
+          screenTexture(c);
+          return;
+        }
+
+        // Spinning camera while falling
+        const roll = (t - T_SHATTER) * 0.22 + prog(t, T_WARP, T_FREEZE) * prog(t, T_WARP, T_FREEZE) * 1.6;
+        const punch = 1 + (1 - ease.outCubic(prog(t, T_SHATTER, T_SHATTER + 0.45))) * 0.7; // the "drop"
+        c.translate(cx, cy);
+        c.rotate(roll);
+        c.scale(punch, punch);
+        c.translate(-cx, -cy);
+        c.globalCompositeOperation = 'lighter';
+
+        // ================= Shattered text flying past =================
+        if (!shattered) {
+          shattered = true;
+          for (let i = 0; i < 160; i++) {
+            const a = Math.random() * Math.PI * 2;
+            shards.push({ x: (Math.random() - 0.5) * 1.4, y: (Math.random() - 0.5) * 0.25, z: 1.8, vx: Math.cos(a) * 0.4, vy: Math.sin(a) * 0.4, g: Math.floor(Math.random() * GLYPHS.length) });
+          }
+        }
+        if (t < T_SHATTER + 1.2) {
+          for (const s of shards) {
+            s.z -= dt * 1.6;
+            s.x += s.vx * dt;
+            s.y += s.vy * dt;
+            if (s.z <= 0.12) continue;
+            const sc = F / s.z;
+            c.globalAlpha = Math.min(1, s.z);
+            glyph(c, s.g, 0, cx + s.x * sc * 0.5, cy + s.y * sc * 0.5, Math.min(70, 10 * (1.8 / s.z)));
+          }
+        }
+
+        // ================= 2. Code tunnel =================
+        if (t < T_BREAK + 0.15) {
+          const into = prog(t, T_SHATTER, T_SHATTER + 1);
+          const speed = 1.6 + prog(t, T_SHATTER, T_BREAK) * 3.4;
+          const twist = (t - T_SHATTER) * 0.5;
+          for (const p of tunnel) {
+            p.z -= dt * speed;
+            if (p.z < 0.18) spawnTunnel(p, true);
+            const sc = F / p.z;
+            const th = p.th + p.z * 0.22 + twist;   // walls spiral
+            const x = cx + Math.cos(th) * 0.62 * sc;
+            const y = cy + Math.sin(th) * 0.62 * sc;
+            const size = Math.min(64, 0.085 * sc);
+            if (size < 2) continue;
+            c.globalAlpha = into * Math.min(1, (7 - p.z) / 2) * (p.z < 0.6 ? p.z / 0.6 : 1);
+            if (Math.random() < 0.02) p.g = Math.floor(Math.random() * GLYPHS.length); // glyphs keep changing
+            glyph(c, p.g, p.head ? 1 : 0, x, y, size);
+          }
+          c.globalAlpha = 1;
+          // Light at the end of the tunnel
+          glow(c, cx, cy, M * 0.18, LIME, 0.25 * into);
+        }
+
+        // ================= Layer breach =================
+        if (bd >= 0 && bd < 0.5) {
+          const k = bd / 0.5;
+          // A blinding scan line sweeps down the screen
+          const y = -height * 0.2 + k * height * 1.4;
+          c.globalAlpha = 1 - k * 0.6;
+          c.fillStyle = '#efffc0';
+          c.fillRect(-width, y - 3, width * 3, 6);
+          glow(c, cx, y, width * 0.8, LIME, 0.6 * (1 - k));
+          c.globalAlpha = 0.5 * (1 - k);
+          c.fillStyle = `rgb(${LIME})`;
+          c.fillRect(-width, -height, width * 3, height * 3);
+          c.globalAlpha = 1;
+        }
+
+        // ================= 3. Pixel storm + grid layers =================
+        if (t >= T_BREAK) {
+          const vis = prog(t, T_BREAK, T_BREAK + 0.3);
+          const speed = 2.4 + prog(t, T_BREAK, T_FREEZE) * 5;
+          for (const p of cubes) {
+            p.z -= dt * speed;
+            if (p.z < 0.15) spawnCube(p, true);
+            const sc = F / p.z;
+            const size = p.s * sc;
+            if (size < 0.6) continue;
+            c.globalAlpha = vis * Math.min(1, (7 - p.z) / 2);
+            c.fillStyle = p.col;
+            c.fillRect(cx + p.x * sc - size / 2, cy + p.y * sc - size / 2, size, size);
+          }
+          // Wireframe grid planes rushing through the camera: "layers" of the void
+          const period = 0.55;
+          const until = Math.min(t, T_WARP + 0.8);
+          for (let k = 0; k < 6; k++) {
+            const born = T_BREAK + 0.2 + k * period;
+            if (born > until) break;
+            const life = (t - born) / 1.1;              // 0 far .. 1 at camera
+            if (life < 0 || life > 1) continue;
+            const z = 5 * (1 - life) + 0.25;
+            const half = 2.2 * F / z;
+            const step = half * 2 / 10;
+            c.globalAlpha = Math.min(1, life * 3) * (1 - Math.max(0, life - 0.8) / 0.2) * 0.55;
+            c.strokeStyle = k % 2 ? '#2be4ff' : '#b6ff00';
+            c.lineWidth = 1 + life * 2;
+            c.beginPath();
+            for (let i = 0; i <= 10; i++) {
+              c.moveTo(cx - half + i * step, cy - half);
+              c.lineTo(cx - half + i * step, cy + half);
+              c.moveTo(cx - half, cy - half + i * step);
+              c.lineTo(cx + half, cy - half + i * step);
+            }
+            c.stroke();
+          }
+          c.globalAlpha = 1;
+        }
+
+        // ================= 4. Warp: streaks + the void core =================
+        if (t >= T_WARP) {
+          const w = prog(t, T_WARP, T_FREEZE);
+          // Huge hex numbers sliding in the background
+          c.font = 'bold 22px monospace';
+          c.textBaseline = 'middle';
+          c.fillStyle = '#b6ff00';
+          for (const r of hexRows) {
+            c.globalAlpha = 0.07 + w * 0.08;
+            c.fillText(r.text, ((t * r.v) % 400) - 200, r.y * height);
+          }
+          // Light streaks rushing outward
+          c.lineWidth = 1.5;
+          for (const s of streaks) {
+            s.r += s.r * s.v * dt * (1 + w * 3);
+            if (s.r > M * 1.2) spawnStreak(s);
+            const len = s.r * (0.08 + w * 0.35);
+            c.globalAlpha = Math.min(1, s.r / 60) * (0.5 + w * 0.5);
+            c.strokeStyle = s.col;
+            c.beginPath();
+            c.moveTo(cx + Math.cos(s.a) * s.r, cy + Math.sin(s.a) * s.r);
+            c.lineTo(cx + Math.cos(s.a) * (s.r + len), cy + Math.sin(s.a) * (s.r + len));
+            c.stroke();
+          }
+          c.globalAlpha = 1;
+          // The void: a black core growing in the middle with a split-color rim
+          const vr = M * (0.02 + ease.inCubic(w) * 0.16) * (1 + Math.sin(t * 30) * 0.03 * w);
+          glow(c, cx, cy, vr * 3, LIME, 0.35 + w * 0.3);
+          c.globalCompositeOperation = 'source-over';
+          c.fillStyle = '#000';
+          c.beginPath();
+          c.arc(cx, cy, vr, 0, Math.PI * 2);
+          c.fill();
+          c.globalCompositeOperation = 'lighter';
+          // Event horizon: a ring of code symbols spinning around the core
+          for (let i = 0; i < 44; i++) {
+            const a = i / 44 * Math.PI * 2 + t * (2.5 + w * 7) * (i % 2 ? 1 : -0.6);
+            const rr = vr * (1.35 + (i % 3) * 0.18) + Math.sin(t * 9 + i) * 3;
+            c.globalAlpha = 0.5 + 0.5 * w;
+            glyph(c, (i * 7 + Math.floor(t * 20)) % GLYPHS.length, i % 4 === 0 ? 1 : 0, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 13 + w * 11);
+          }
+          const jitter = 2 + w * 5;
+          for (const [col, ox] of [['#ff2b6b', -jitter], ['#2be4ff', jitter], ['#b6ff00', 0]]) {
+            c.strokeStyle = col;
+            c.lineWidth = 2;
+            c.globalAlpha = 0.85;
+            c.beginPath();
+            c.arc(cx + ox + (Math.random() - 0.5) * jitter, cy, vr * 1.04, 0, Math.PI * 2);
+            c.stroke();
+          }
+          c.globalAlpha = 1;
+        }
+
+        // ================= Subliminal words (one or two frames each) =================
+        FLASHES.forEach(([ft, word], i) => {
+          const d = t - ft;
+          if (d < 0 || d > 0.085) return;
+          const [ox, oy, rot] = flashPos[i];
+          const big = word === 'GLITCH';
+          c.save();
+          c.translate(cx + ox * width, cy + oy * height);
+          c.rotate(rot);
+          c.font = `900 ${big ? 96 : 64 + (i % 3) * 14}px system-ui, sans-serif`;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.globalCompositeOperation = 'lighter';
+          splitText(c, word, 0, 0, big ? 10 : 6, big ? 1 : 0.85);
+          c.restore();
+        });
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+
+        // ================= Screen tears over the finished frame =================
+        let tears = 0, shift = 0;
+        if (Math.random() < 0.06) { tears = 2; shift = 12; }
+        if (bd >= 0 && bd < 0.5) { tears = 6; shift = 40; }
+        if (t >= T_WARP) {
+          const w = prog(t, T_WARP, T_FREEZE);
+          if (Math.random() < 0.15 + w * 0.6) { tears = 1 + Math.round(w * 6); shift = 6 + w * 30; }
+        }
+        if (tears) tear(c, tears, shift);
+        screenTexture(c);
+      }
+    };
+  };
+
   return { setup, has, play, tap, get active() { return running; } };
 })();
