@@ -408,6 +408,55 @@ body {
   100% { opacity: 0; }
 }
 
+/* ===== Glitch event ===== */
+.event-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #0b0f00;
+  border: 1px solid #b6ff00;
+  box-shadow: 0 0 16px -4px #b6ff00;
+  font-family: monospace;
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: #b6ff00;
+  overflow: hidden;
+}
+.event-banner[hidden] { display: none; }
+.eb-title { position: relative; animation: eb-jitter 2.5s steps(1) infinite; }
+/* Red/cyan copies that slip sideways now and then */
+.eb-title::before, .eb-title::after {
+  content: attr(data-text);
+  position: absolute;
+  left: 0; top: 0;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.eb-title::before { color: #ff2b6b; animation: eb-split 1.9s steps(1) infinite; }
+.eb-title::after { color: #2be4ff; animation: eb-split 1.9s steps(1) infinite reverse; }
+.eb-time { font-variant-numeric: tabular-nums; color: #e6ffb0; letter-spacing: 1px; }
+@keyframes eb-jitter {
+  0%, 92%, 100% { transform: none; }
+  93% { transform: translate(-2px, 1px) skewX(-8deg); }
+  96% { transform: translate(2px, -1px); }
+}
+@keyframes eb-split {
+  0%, 88%, 100% { transform: none; clip-path: inset(0 0 100% 0); }
+  89% { transform: translateX(-3px); clip-path: inset(10% 0 55% 0); }
+  93% { transform: translateX(3px); clip-path: inset(55% 0 10% 0); }
+}
+/* During the event the roll card flickers green now and then */
+body.glitching .roll-card { animation: card-glitch 3.2s steps(1) infinite; }
+@keyframes card-glitch {
+  0%, 94%, 100% { filter: none; transform: none; }
+  95% { filter: hue-rotate(70deg) saturate(2); transform: translateX(-3px); }
+  97% { filter: invert(0.15); transform: translateX(2px); }
+}
+
 /* ===== Shop ===== */
 .shop-body { overflow-y: auto; padding-bottom: 4px; }
 .shop-coins { color: #ffd36b; font-weight: 800; font-size: 14px; }

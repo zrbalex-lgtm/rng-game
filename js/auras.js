@@ -14,7 +14,8 @@ const TIERS = {
   cosmic:    { label: 'Exceptional',    color: '#ff8cf0' },
   phenomenal: { label: 'Phenomenal',    color: '#00ffc8' },
   transcendent: { label: 'Transcendent', color: '#b26bff' },
-  unstable:  { label: 'Unstable',       color: '#ff5c8a' }
+  unstable:  { label: 'Unstable',       color: '#ff5c8a' },
+  glitched:  { label: 'Glitched',       color: '#b6ff00' }
 };
 
 const AURAS = [
@@ -63,7 +64,10 @@ const AURAS = [
   // Added in batch 3
   { id: 'bigbang',      name: 'Big Bang',      chance: 5000000,   tier: 'transcendent' },
   { id: 'multiverse',   name: 'Multiverse',    chance: 20000000,  tier: 'transcendent' },
-  { id: 'infinity',     name: 'Infinity',      chance: 100000000, tier: 'unstable' }
+  { id: 'infinity',     name: 'Infinity',      chance: 100000000, tier: 'unstable' },
+
+  // Event-only: can drop only during a Glitch event (see events.js)
+  { id: 'glitch',       name: 'Glitch',        chance: 404404404, tier: 'glitched', event: 'glitch' }
 ];
 
 // Auras at or above this chance (1 in N) can have a full-screen cutscene.

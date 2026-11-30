@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d17">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Aura RNG</title>
-  <link rel="stylesheet" href="css/style.css?v=18">
+  <link rel="stylesheet" href="css/style.css?v=19">
 </head>
 <body>
 
@@ -37,6 +37,11 @@
       <button id="btn-rewards" class="icon-btn gift" aria-label="Rewards">&#127873;<span class="badge"></span></button>
       <button id="btn-dev" class="icon-btn dev" aria-label="Test panel">&#129514;</button>
     </header>
+
+    <div id="event-banner" class="event-banner" hidden>
+      <span class="eb-title" data-text="GLITCH EVENT">GLITCH EVENT</span>
+      <span id="event-time" class="eb-time"></span>
+    </div>
 
     <main class="stage">
       <div id="roll-card" class="roll-card">
@@ -167,6 +172,12 @@
           <button class="btn small primary" data-dev="shop-fill">Fill shop</button>
         </div>
 
+        <div class="dev-label">Glitch event</div>
+        <div class="dev-row">
+          <button class="btn small secondary" data-dev="glitch-start">Start (10 min)</button>
+          <button class="btn small secondary" data-dev="glitch-stop">Stop</button>
+        </div>
+
         <label class="dev-label" for="dev-potion">Potions</label>
         <div class="dev-row">
           <select id="dev-potion"></select>
@@ -222,18 +233,20 @@
   </div>
 
   <!-- ?v=N forces browsers to load fresh files after an update: bump N on every release. -->
-  <!-- Load order matters: data -> storage -> rng -> pity -> potions -> rewards -> shop -> game core -> cutscenes -> ui -> rewards ui -> shop ui -->
-  <script src="js/auras.js?v=18"></script>
-  <script src="js/storage.js?v=18"></script>
-  <script src="js/rng.js?v=18"></script>
-  <script src="js/pity.js?v=18"></script>
-  <script src="js/potions.js?v=18"></script>
-  <script src="js/rewards.js?v=18"></script>
-  <script src="js/shop.js?v=18"></script>
-  <script src="js/game.js?v=18"></script>
-  <script src="js/cutscenes.js?v=18"></script>
-  <script src="js/ui.js?v=18"></script>
-  <script src="js/rewards-ui.js?v=18"></script>
-  <script src="js/shop-ui.js?v=18"></script>
+  <!-- Load order matters: data -> storage -> rng -> pity -> potions -> rewards -> shop -> events -> game core -> cutscenes -> ui -> rewards ui -> shop ui -> events ui -->
+  <script src="js/auras.js?v=19"></script>
+  <script src="js/storage.js?v=19"></script>
+  <script src="js/rng.js?v=19"></script>
+  <script src="js/pity.js?v=19"></script>
+  <script src="js/potions.js?v=19"></script>
+  <script src="js/rewards.js?v=19"></script>
+  <script src="js/shop.js?v=19"></script>
+  <script src="js/events.js?v=19"></script>
+  <script src="js/game.js?v=19"></script>
+  <script src="js/cutscenes.js?v=19"></script>
+  <script src="js/ui.js?v=19"></script>
+  <script src="js/rewards-ui.js?v=19"></script>
+  <script src="js/shop-ui.js?v=19"></script>
+  <script src="js/events-ui.js?v=19"></script>
 </body>
 </html>

@@ -59,7 +59,9 @@ const Game = (() => {
   // Normal roll for the active account (with the hidden pity guarantee if present).
   function nextAura() {
     const luck = typeof Potions !== 'undefined' ? Potions.takeRollLuck(data) : 1;
-    const base = RNG.roll(luck);
+    const glitch = typeof GlitchEvent !== 'undefined' && GlitchEvent.active();
+    // The Glitch event secretly multiplies luck; it is not shown anywhere
+    const base = RNG.roll(luck * (glitch ? GLITCH_LUCK : 1), glitch);
     const res = typeof Pity === 'undefined' ? { aura: base, pity: null } : Pity.apply(base, data);
     res.luck = luck;
     return res;

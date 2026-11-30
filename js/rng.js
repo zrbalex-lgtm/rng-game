@@ -6,9 +6,11 @@ const RNG = (() => {
   const base = byRarity[byRarity.length - 1];
   const rarest = byRarity[0];
 
-  function roll(luck = 1) {
+  // glitch = true only during a Glitch event; event auras are skipped otherwise
+  function roll(luck = 1, glitch = false) {
     for (const aura of byRarity) {
       if (aura === base) break;
+      if (aura.event && !(aura.event === 'glitch' && glitch)) continue;
       if (Math.random() < luck / aura.chance) return aura;
     }
     return base;
