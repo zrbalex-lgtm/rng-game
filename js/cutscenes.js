@@ -5937,5 +5937,238 @@ const Cutscene = (() => {
     };
   };
 
+  // =====================================================================
+  // Scene: Singularity (1 in 1,200,000, ~11 s) - space itself bends
+  //   0.3  a glowing 3D grid of spacetime fades in, seen from above at an angle
+  //   1.2  five heavy masses roll across it, each denting the grid
+  //   3.8  they spiral together and merge - the grid sinks into a deep gravity well
+  //   4.4  stars race around the funnel, background stars bend around it, the camera turns
+  //   6.6  time slows down: everything crawls, the color drains away
+  //   7.4  the whole grid is sucked into ONE point - total darkness
+  //   7.9  release: gravitational waves ripple across the grid,
+  //        a blazing ring of bent light circles a perfectly black point
+  // =====================================================================
+  SCENES.thesingularity = () => {
+    const T_GRID = 0.3, T_MASS = 1.2, T_MERGE = 3.8, T_DEEP = 4.4, T_SLOW = 6.6, T_POINT = 7.4, T_WAVE = 7.9;
+    const N = 22, SAMPLES = 34, SIZE = 1.6;
+    let W, H, cx, cy, M, F;
+    let masses = [], orbiters = [], stars = [];
+    let simT = 0; // scene time that can slow down
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; cy = height * 0.46; M = Math.min(width, height); F = M * 1.15; }
+
+    // Height of the grid at (x, z): a gravity well plus dents from the masses, plus waves later
+    function heightAt(x, z, st) {
+      const r = Math.hypot(x, z);
+      const well = 0.15 * prog(st, T_MERGE - 0.6, T_MERGE + 0.6) + 1.4 * ease.inOut(prog(st, T_MERGE, T_POINT));
+      let y = -well / (1 + Math.pow(r / 0.22, 2));
+      if (st < T_MERGE + 0.4) {
+        for (const m of masses) {
+          const [mx, mz] = massPos(m, st);
+          const d = Math.hypot(x - mx, z - mz);
+          y -= m.w * prog(st, T_MASS, T_MASS + 0.6) / (1 + Math.pow(d / 0.12, 2));
+        }
+      }
+      if (st >= T_WAVE) {
+        const wt = st - T_WAVE;
+        const front = wt * 0.9;
+        y += 0.12 * Math.sin((r - front) * 18) * Math.exp(-Math.pow((r - front) * 3, 2)) * Math.exp(-wt * 0.25);
+        y -= 0.35 * Math.exp(-wt * 0.6) / (1 + Math.pow(r / 0.08, 2));
+      }
+      return y;
+    }
+
+    function massPos(m, st) {
+      const k = ease.inCubic(prog(st, T_MASS, T_MERGE));
+      const a = m.a + k * Math.PI * 2.2;
+      const d = m.d * (1 - k);
+      return [Math.cos(a) * d, Math.sin(a) * d];
+    }
+
+    // 3D -> screen. Camera yaw turns slowly; pitch looks down at the grid.
+    function project(x, y, z, yaw, pitch, zoom) {
+      const x1 = x * Math.cos(yaw) - z * Math.sin(yaw);
+      const z1 = x * Math.sin(yaw) + z * Math.cos(yaw);
+      const y2 = y * Math.cos(pitch) - z1 * Math.sin(pitch);
+      const z2 = y * Math.sin(pitch) + z1 * Math.cos(pitch);
+      const d = z2 + 2.6;
+      if (d < 0.2) return null;
+      const f = F * zoom / d;
+      return [cx + x1 * f, cy - y2 * f];
+    }
+
+    return {
+      teaser: 'space is bending…',
+      teaserAt: 0.4,
+      teaserEnd: 2.8,
+      flashAt: T_WAVE,
+      flashColor: '#dfe8ff',
+      textAt: 10.4,
+      autoCloseAt: 26,
+
+      init(width, height) {
+        layout(width, height);
+        masses = [];
+        for (let i = 0; i < 5; i++) masses.push({ a: i / 5 * Math.PI * 2 + 0.4, d: 0.75 + (i % 2) * 0.15, w: 0.28 + Math.random() * 0.1 });
+        orbiters = [];
+        for (let i = 0; i < 140; i++) orbiters.push({ a: Math.random() * Math.PI * 2, r: 0.12 + Math.random() * 0.6, s: 1 + Math.random() * 1.6 });
+        stars = [];
+        for (let i = 0; i < 220; i++) stars.push({ a: Math.random() * Math.PI * 2, d: 20 + Math.random() * Math.hypot(width, height) * 0.6, s: 0.6 + Math.random() * 1.2, p: Math.random() * 6.28 });
+        simT = 0;
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        // Time slows down before the point, then runs normally again
+        const slow = t >= T_SLOW && t < T_POINT ? 1 - prog(t, T_SLOW, T_POINT - 0.2) * 0.85 : 1;
+        simT += dt * slow;
+        if (t >= T_POINT && simT < T_POINT) simT = T_POINT;
+        if (t >= T_WAVE && simT < T_WAVE) simT = T_WAVE;
+        const st = simT;
+
+        const pointing = t >= T_POINT && t < T_WAVE;
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = '#000';
+        c.fillRect(0, 0, width, height);
+        c.save();
+        let shake = 0;
+        if (t > T_DEEP && t < T_SLOW) shake = prog(t, T_DEEP, T_SLOW) * 5;
+        const wd = t - T_WAVE;
+        if (wd >= 0) shake = 16 * Math.max(0, 1 - wd / 1.4);
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+        c.globalCompositeOperation = 'lighter';
+
+        const gray = t >= T_SLOW && t < T_WAVE ? prog(t, T_SLOW, T_POINT) : 0;     // color drains away
+        const yaw = st * 0.12 + ease.inOut(prog(st, T_DEEP, T_POINT)) * 1.2;
+        const pitch = -0.62;
+        // Camera is pulled toward the center as it collapses
+        const zoom = 1 + ease.inCubic(prog(t, T_SLOW, T_POINT)) * 0.6;
+        const restore = t >= T_WAVE ? ease.outCubic(prog(t - T_WAVE, 0, 1.0)) : 0;
+        const collapse = ease.inCubic(prog(t, T_POINT - 0.35, T_POINT)) * (1 - restore);
+
+        // ---- Background stars, bent around the well ----
+        const lens = (prog(st, T_MERGE, T_POINT) + (wd >= 0 ? 1 : 0)) * M * 0.03;
+        c.fillStyle = '#dfe6ff';
+        for (const s of stars) {
+          const d = s.d * (1 - collapse) + (lens * lens) / Math.max(s.d, 1) * 40;
+          c.globalAlpha = (0.35 + 0.3 * Math.sin(t * 2 + s.p)) * prog(t, 0, 1) * (pointing ? 0.15 : 1);
+          c.fillRect(cx + Math.cos(s.a) * d, cy * 0.55 + Math.sin(s.a) * d * 0.6, s.s, s.s);
+        }
+
+        if (!pointing) {
+          // ---- The spacetime grid ----
+          const gv = prog(t, T_GRID, T_GRID + 1);
+          const squeeze = 1 - collapse;        // grid shrinks into the point
+          const hue = wd >= 0 ? 200 + Math.sin(t) * 20 : 190 + prog(st, T_MERGE, T_POINT) * 80;
+          for (let dir = 0; dir < 2; dir++) {
+            for (let i = 0; i <= N; i++) {
+              const u = -SIZE + (i / N) * SIZE * 2;
+              c.beginPath();
+              let started = false;
+              for (let k = 0; k <= SAMPLES; k++) {
+                const v = -SIZE + (k / SAMPLES) * SIZE * 2;
+                const x = (dir ? u : v) * squeeze, z = (dir ? v : u) * squeeze;
+                const y = heightAt(x / squeeze || 0, z / squeeze || 0, st) * squeeze;
+                const p = project(x, y, z, yaw, pitch, zoom);
+                if (!p) { started = false; continue; }
+                if (started) c.lineTo(p[0], p[1]); else { c.moveTo(p[0], p[1]); started = true; }
+              }
+              const edge = 1 - Math.abs(u) / SIZE;     // fade toward the edges
+              c.globalAlpha = gv * (0.22 + edge * 0.78);
+              c.strokeStyle = `hsl(${hue}, ${Math.round(90 * (1 - gray))}%, 65%)`;
+              c.lineWidth = 1.3;
+              c.stroke();
+            }
+          }
+
+          // ---- Masses rolling in ----
+          if (st >= T_MASS && st < T_MERGE + 0.4) {
+            for (const m of masses) {
+              const [mx, mz] = massPos(m, st);
+              const p = project(mx, heightAt(mx, mz, st), mz, yaw, pitch, zoom);
+              if (!p) continue;
+              const v = prog(st, T_MASS, T_MASS + 0.5) * (1 - prog(st, T_MERGE, T_MERGE + 0.4));
+              glow(c, p[0], p[1], 40, '255,210,140', 0.9 * v);
+              glow(c, p[0], p[1], 11, '255,255,255', v);
+            }
+          }
+
+          // ---- Stars racing around the funnel ----
+          const ov = prog(st, T_MERGE, T_DEEP) * squeeze;
+          if (ov > 0) {
+            for (const o of orbiters) {
+              o.a += dt * slow * (0.6 / (o.r * o.r + 0.02)) * 0.15;
+              o.r = Math.max(0.05, o.r - dt * slow * 0.02 * prog(st, T_DEEP, T_POINT));
+              const x = Math.cos(o.a) * o.r, z = Math.sin(o.a) * o.r;
+              const p = project(x * squeeze, heightAt(x, z, st) * squeeze, z * squeeze, yaw, pitch, zoom);
+              if (!p) continue;
+              c.globalAlpha = ov * 0.9;
+              c.fillStyle = gray > 0.5 ? '#d8d8d8' : (o.r < 0.25 ? '#ffe2b0' : '#bfe0ff');
+              c.fillRect(p[0], p[1], o.s, o.s);
+            }
+          }
+
+          // ---- The heart of the well ----
+          const core = project(0, heightAt(0, 0, st) * squeeze, 0, yaw, pitch, zoom);
+          if (core && st >= T_MERGE && t < T_WAVE) {
+            const k = prog(st, T_MERGE, T_POINT);
+            glow(c, core[0], core[1], 30 + k * 60, gray > 0.5 ? '220,220,220' : '200,170,255', 0.5 + k * 0.4);
+            c.globalCompositeOperation = 'source-over';
+            c.globalAlpha = 1;
+            c.fillStyle = '#000';
+            c.beginPath();
+            c.arc(core[0], core[1], 6 + k * 14, 0, Math.PI * 2);
+            c.fill();
+            c.globalCompositeOperation = 'lighter';
+          }
+          if (collapse > 0 && t < T_WAVE) glow(c, cx, cy, 10 + (1 - collapse) * 50, '255,255,255', collapse);
+        }
+
+        // ---- After the release: a ring of bent light around a black point ----
+        if (wd >= 0) {
+          const k = ease.outCubic(prog(wd, 0, 1.2));
+          const rr = M * 0.13 * k;
+          const p = project(0, heightAt(0, 0, st), 0, yaw, pitch, 1) || [cx, cy];
+          glow(c, p[0], p[1], rr * 3.2, '120,160,255', 0.35 * k);
+          // Einstein ring: blue on one side, warm on the other, slowly turning
+          for (const [lw, al] of [[12, 0.2], [5, 0.5], [2, 1]]) {
+            c.lineWidth = lw;
+            for (let i = 0; i < 48; i++) {
+              const a0 = i / 48 * Math.PI * 2 + t * 0.6, a1 = a0 + Math.PI * 2 / 48 + 0.01;
+              const mix = 0.5 + 0.5 * Math.sin(a0);
+              c.globalAlpha = al * k;
+              c.strokeStyle = `rgb(${Math.round(150 + mix * 105)},${Math.round(190 + mix * 30)},${Math.round(255 - mix * 120)})`;
+              c.beginPath();
+              c.arc(p[0], p[1], rr, a0, a1);
+              c.stroke();
+            }
+          }
+          // Gravitational wave rings racing outward
+          for (let i = 0; i < 3; i++) {
+            const s = ((wd * 0.55 + i / 3) % 1);
+            c.globalAlpha = (1 - s) * 0.45 * k;
+            c.strokeStyle = '#cfe0ff';
+            c.lineWidth = 1.5;
+            c.beginPath();
+            c.ellipse(p[0], p[1], rr + s * M * 0.9, (rr + s * M * 0.9) * 0.55, 0, 0, Math.PI * 2);
+            c.stroke();
+          }
+          c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = 1;
+          c.fillStyle = '#000';
+          c.beginPath();
+          c.arc(p[0], p[1], rr * 0.82, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
   return { setup, has, play, tap, get active() { return running; } };
 })();

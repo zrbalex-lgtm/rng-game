@@ -67,6 +67,7 @@ const AURAS = [
   { id: 'bounded',      name: 'Bounded',       chance: 100000,  tier: 'phenomenal' },
   { id: 'virtual',      name: 'Virtual',       chance: 240000,  tier: 'phenomenal' },
   { id: 'hollowpurple', name: 'Hollow Purple', chance: 1000000, tier: 'transcendent' },
+  { id: 'thesingularity', name: 'Singularity',   chance: 1200000, tier: 'transcendent' },
 
   // Added in batch 3
   { id: 'bigbang',      name: 'Big Bang',      chance: 5000000,   tier: 'transcendent' },
