@@ -2,6 +2,10 @@
 // Names are display-only; ids are used in saves, so never change an id.
 // "chance" means "1 in N". The aura with the smallest chance is the base (fallback) aura.
 
+// Mutations: rare variants of an aura. When that aura is rolled, there is a
+// 1 in MUTATION_ODDS chance it comes out mutated instead (so it is 50x rarer).
+const MUTATION_ODDS = 50;
+
 const TIERS = {
   common:    { label: 'Common',    color: '#b8c0cc' },
   uncommon:  { label: 'Uncommon',  color: '#6ee7a8' },
@@ -65,6 +69,10 @@ const AURAS = [
   { id: 'bigbang',      name: 'Big Bang',      chance: 5000000,   tier: 'transcendent' },
   { id: 'multiverse',   name: 'Multiverse',    chance: 20000000,  tier: 'transcendent' },
   { id: 'infinity',     name: 'Infinity',      chance: 100000000, tier: 'unstable' },
+
+  // Mutations (see MUTATION_ODDS)
+  { id: 'virtual_error',   name: 'Virtual: Error',   chance: 240000 * MUTATION_ODDS, tier: 'phenomenal', mutationOf: 'virtual' },
+  { id: 'bounded_unbound', name: 'Bounded: Unbound', chance: 100000 * MUTATION_ODDS, tier: 'phenomenal', mutationOf: 'bounded' },
 
   // Event-only: can drop only during a Glitch event (see events.js)
   { id: 'glitch',       name: 'Glitch',        chance: 404404404, tier: 'glitched', event: 'glitch' }

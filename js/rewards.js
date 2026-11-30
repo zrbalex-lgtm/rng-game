@@ -18,7 +18,7 @@ function auraCoins(aura) {
 // Crate and chest coins are defined as "this many rolls' worth", so they stay balanced
 // automatically when auras are added.
 const COINS_PER_ROLL = (() => {
-  const byRarity = AURAS.filter(a => !a.event).sort((a, b) => b.chance - a.chance);
+  const byRarity = AURAS.filter(a => !a.event && !a.mutationOf).sort((a, b) => b.chance - a.chance);
   let miss = 1;
   let total = 0;
   for (const a of byRarity.slice(0, -1)) {

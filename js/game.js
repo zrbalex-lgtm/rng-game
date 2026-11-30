@@ -63,6 +63,7 @@ const Game = (() => {
     // The Glitch event secretly multiplies luck; it is not shown anywhere
     const base = RNG.roll(luck * (glitch ? GLITCH_LUCK : 1), glitch);
     const res = typeof Pity === 'undefined' ? { aura: base, pity: null } : Pity.apply(base, data);
+    res.aura = RNG.mutate(res.aura);
     res.luck = luck;
     return res;
   }

@@ -167,7 +167,7 @@
   function paint(aura, final) {
     el.card.style.setProperty('--c', TIERS[aura.tier].color);
     el.name.textContent = aura.name;
-    el.tier.textContent = final ? TIERS[aura.tier].label : ' ';
+    el.tier.textContent = final ? TIERS[aura.tier].label + (aura.mutationOf ? ' · Mutation' : '') : ' ';
     el.chance.textContent = final ? formatChance(aura.chance) : ' ';
   }
 
@@ -412,7 +412,9 @@
     const inv = Game.data.inventory;
     el.invGrid.innerHTML = '';
     // Most common first, rarest at the bottom.
-    [...AURAS].sort((a, b) => a.chance - b.chance).forEach(aura => {
+    // Mutations are listed right after their normal aura
+    const baseChance = a => (a.mutationOf ? getAura(a.mutationOf).chance + 0.5 : a.chance);
+    [...AURAS].sort((a, b) => baseChance(a) - baseChance(b)).forEach(aura => {
       const count = inv[aura.id] || 0;
       const item = document.createElement('div');
       item.className = 'inv-item' + (count ? '' : ' locked');
@@ -424,7 +426,7 @@
 
       const tier = document.createElement('div');
       tier.className = 'inv-tier';
-      tier.textContent = count ? TIERS[aura.tier].label : 'Locked';
+      tier.textContent = count ? TIERS[aura.tier].label + (aura.mutationOf ? ' · Mutation' : '') : (aura.mutationOf ? 'Locked mutation' : 'Locked');
 
       const chance = document.createElement('div');
       chance.className = 'inv-chance';

@@ -11,6 +11,7 @@ const RNG = (() => {
     for (const aura of byRarity) {
       if (aura === base) break;
       if (aura.event && !(aura.event === 'glitch' && glitch)) continue;
+      if (aura.mutationOf) continue; // mutations only come from mutate()
       if (Math.random() < luck / aura.chance) return aura;
     }
     return base;
@@ -27,5 +28,12 @@ const RNG = (() => {
     return a;
   }
 
-  return { roll, randomDisplay, rarest, base, byRarity };
+  // 1 in MUTATION_ODDS chance to turn a rolled aura into one of its mutations
+  function mutate(aura) {
+    const muts = AURAS.filter(a => a.mutationOf === aura.id);
+    if (!muts.length || Math.random() >= 1 / MUTATION_ODDS) return aura;
+    return muts[Math.floor(Math.random() * muts.length)];
+  }
+
+  return { roll, randomDisplay, mutate, rarest, base, byRarity };
 })();

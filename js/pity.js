@@ -48,7 +48,7 @@ const Pity = (() => {
   // Roll restricted to auras of at least minRank. Rarer ones still need luck;
   // otherwise a weighted pick inside the minimum tier (more common = more likely).
   function rollAtLeast(minRank) {
-    const pool = RNG.byRarity.filter(a => rank(a.tier) >= minRank && !a.event); // rarest first, no event auras
+    const pool = RNG.byRarity.filter(a => rank(a.tier) >= minRank && !a.event && !a.mutationOf); // rarest first, no event auras or mutations
     for (const a of pool) {
       if (Math.random() < 1 / a.chance) return a;
     }

@@ -4466,5 +4466,553 @@ const Cutscene = (() => {
     };
   };
 
+  // =====================================================================
+  // Mutation: Virtual: Error (1 in 12,000,000, ~10 s)
+  // Starts like Virtual... then it breaks:
+  //   0.3  terminal boots normally, then "ERROR 0x56495254"
+  //   2.5  ERROR floods the screen line after line
+  //   3.5  red code rain, glitch bars, the image starts to shake
+  //   5.4  red flash: the virtual world loads broken - torn floor, warped cubes
+  //   6.2  "has stopped working" windows cascade across the screen
+  //   8.8  the windows crash down, only one warped red cube keeps spinning
+  // =====================================================================
+  SCENES.virtual_error = () => {
+    const T_FLOOD = 2.5, T_RAIN = 3.5, T_WORLD = 5.4, T_WINDOWS = 6.2, T_CRASH = 8.8;
+    const COL_W = 14;
+    const GL = '0123456789ABCDEF<>/{}[]#$%&*+=!?';
+    const LINES = [
+      { at: 0.3, text: '> connecting…', col: '#7dffd8' },
+      { at: 0.9, text: '> loading world.exe', col: '#7dffd8' },
+      { at: 1.5, text: '> rendering aura…', col: '#7dffd8' },
+      { at: 2.0, text: '> ERROR 0x56495254', col: '#ff3b4f' }
+    ];
+    let W, H, cx, cy, cols = [], wins = [], lastWin = 0;
+
+    const glyph = () => GL[Math.floor(Math.random() * GL.length)];
+
+    function layout(width, height) {
+      W = width; H = height; cx = width / 2; cy = height * 0.4;
+      cols = [];
+      for (let i = 0; i < Math.ceil(width / COL_W); i++) cols.push({ y: -Math.random() * height, v: 260 + Math.random() * 320, acc: 0, order: Math.random() });
+    }
+
+    function project(x, y, z, ax, ay, size) {
+      const x1 = x * Math.cos(ay) - z * Math.sin(ay);
+      const z1 = x * Math.sin(ay) + z * Math.cos(ay);
+      const y1 = y * Math.cos(ax) - z1 * Math.sin(ax);
+      const z2 = y * Math.sin(ax) + z1 * Math.cos(ax);
+      const f = 3 / (z2 + 4);
+      return [cx + x1 * size * f, cy + y1 * size * f];
+    }
+
+    const CV = [];
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) CV.push([x, y, z]);
+    const CE = [];
+    for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) if (CV[i].filter((v, k) => v !== CV[j][k]).length === 1) CE.push([i, j]);
+
+    // Wireframe cube whose corners get pulled out of shape
+    function brokenCube(c, ax, ay, size, warp, col, lw, t) {
+      const pts = CV.map((v, i) => {
+        const j = warp * (0.35 + 0.35 * Math.sin(t * 7 + i * 2.1));
+        return project(v[0] * (1 + j * (i % 2 ? 1 : -0.6)), v[1] * (1 + j * 0.5), v[2], ax, ay, size);
+      });
+      c.strokeStyle = col;
+      c.lineWidth = lw;
+      c.beginPath();
+      CE.forEach(([a, b], k) => {
+        if (warp > 0.3 && k % 5 === Math.floor(t * 6) % 5) return; // an edge drops out
+        c.moveTo(pts[a][0], pts[a][1]);
+        c.lineTo(pts[b][0], pts[b][1]);
+      });
+      c.stroke();
+      return pts;
+    }
+
+    function bars(c, n) {
+      const colors = ['rgba(255,40,70,0.55)', 'rgba(255,0,200,0.4)', 'rgba(255,255,255,0.35)', 'rgba(0,255,200,0.3)'];
+      for (let i = 0; i < n; i++) {
+        c.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+        c.fillRect(Math.random() < 0.5 ? 0 : Math.random() * W * 0.5, Math.random() * H, W * (0.2 + Math.random() * 0.8), 2 + Math.random() * 14);
+      }
+    }
+
+    // Classic "stopped working" window
+    function errorWindow(c, x, y, w, h, n) {
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+      c.fillStyle = 'rgba(0,0,0,0.35)';
+      c.fillRect(x + 5, y + 6, w, h);           // shadow
+      c.fillStyle = '#d9dce3';
+      c.fillRect(x, y, w, h);
+      c.fillStyle = '#b3263a';
+      c.fillRect(x, y, w, 20);                  // title bar
+      c.fillStyle = '#fff';
+      c.font = 'bold 11px system-ui, sans-serif';
+      c.textBaseline = 'middle';
+      c.fillText('Virtual.exe', x + 8, y + 10);
+      c.fillText('✕', x + w - 16, y + 10);
+      // Red error icon
+      c.fillStyle = '#d32f2f';
+      c.beginPath();
+      c.arc(x + 22, y + 44, 12, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#fff';
+      c.font = 'bold 14px system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.fillText('✕', x + 22, y + 45);
+      c.textAlign = 'start';
+      c.fillStyle = '#1b1d24';
+      c.font = '12px system-ui, sans-serif';
+      c.fillText('Virtual.exe has stopped', x + 42, y + 38);
+      c.fillText(`working. (0x${(0x5649 + n).toString(16).toUpperCase()})`, x + 42, y + 54);
+      // OK button
+      c.fillStyle = '#eef0f5';
+      c.fillRect(x + w - 62, y + h - 28, 52, 20);
+      c.strokeStyle = '#8a8f9c';
+      c.lineWidth = 1;
+      c.strokeRect(x + w - 62, y + h - 28, 52, 20);
+      c.fillStyle = '#1b1d24';
+      c.textAlign = 'center';
+      c.fillText('OK', x + w - 36, y + h - 18);
+      c.textAlign = 'start';
+      c.textBaseline = 'alphabetic';
+    }
+
+    return {
+      flashAt: T_WORLD,
+      flashColor: '#ffb3bd',
+      textAt: 9.9,
+      autoCloseAt: 24,
+
+      init(width, height) { layout(width, height); wins = []; lastWin = 0; },
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        const world = t >= T_WORLD;
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = world ? '#050003' : t >= T_RAIN ? 'rgba(5,0,2,0.1)' : '#000';
+        c.fillRect(0, 0, width, height);
+
+        c.save();
+        const g = prog(t, T_RAIN, T_WORLD);
+        let shake = 0;
+        if (!world && g > 0) shake = 2 + g * 8;
+        const wd = t - T_WORLD;
+        if (wd >= 0 && wd < 0.5) shake = 14 * (1 - wd / 0.5);
+        if (t >= T_CRASH && t < T_CRASH + 0.6) shake = 10;
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake);
+
+        if (!world) {
+          c.globalCompositeOperation = 'lighter';
+          // ---- Terminal: normal boot, then the error ----
+          if (t < T_RAIN + 0.6) {
+            c.font = 'bold 14px monospace';
+            c.textBaseline = 'top';
+            const fade = 1 - prog(t, T_RAIN, T_RAIN + 0.6);
+            LINES.forEach((ln, i) => {
+              const n = Math.floor((t - ln.at) * 24);
+              if (n <= 0) return;
+              c.globalAlpha = fade * (i === 3 ? 0.65 + 0.35 * Math.sin(t * 16) : 0.9);
+              c.fillStyle = ln.col;
+              c.fillText(ln.text.slice(0, n), 18, height * 0.12 + i * 20);
+            });
+            // ERROR floods the screen line after line
+            if (t >= T_FLOOD) {
+              const rows = Math.floor((t - T_FLOOD) * 34);
+              c.font = 'bold 13px monospace';
+              for (let r = 0; r < Math.min(rows, 60); r++) {
+                c.globalAlpha = fade * (0.35 + (r % 3) * 0.2);
+                c.fillStyle = r % 4 === 0 ? '#ffffff' : '#ff3b4f';
+                c.fillText('ERROR ERROR ERROR ERROR ERROR ERROR ERROR'.slice(r % 6), (r * 37) % 30 - 10, height * 0.12 + 92 + r * 15);
+              }
+            }
+          }
+          // ---- Red code rain ----
+          if (t >= T_RAIN) {
+            const density = prog(t, T_RAIN, T_RAIN + 1.2);
+            const freeze = prog(t, T_WORLD - 0.4, T_WORLD);
+            c.font = `bold ${COL_W - 1}px monospace`;
+            c.textBaseline = 'top';
+            for (let i = 0; i < cols.length; i++) {
+              const col = cols[i];
+              if (col.order > density) continue;
+              col.acc += col.v * dt * (1 - freeze);
+              while (col.acc >= COL_W) {
+                col.acc -= COL_W;
+                c.globalAlpha = 0.8;
+                c.fillStyle = '#ff2d45';
+                c.fillText(glyph(), i * COL_W, col.y);
+                col.y += COL_W;
+                if (col.y > height + 40) col.y = -Math.random() * height * 0.4;
+              }
+              c.globalAlpha = 1;
+              c.fillStyle = '#ffe6ea';
+              c.fillText(glyph(), i * COL_W, col.y);
+            }
+            c.globalAlpha = 1;
+            bars(c, Math.round(1 + g * 9));
+          }
+          c.textBaseline = 'alphabetic';
+        } else {
+          // ---- The broken virtual world ----
+          c.globalCompositeOperation = 'lighter';
+          const k = ease.outCubic(prog(wd, 0, 1.2));
+          const hy = height * 0.6;
+          glow(c, cx, hy, width, '255,30,60', 0.22 * k);
+          // Torn grid floor: some rows slide sideways
+          c.strokeStyle = '#ff3355';
+          c.lineWidth = 1;
+          c.globalAlpha = 0.5 * k;
+          c.beginPath();
+          for (let i = -14; i <= 14; i++) { c.moveTo(cx + i * 5, hy); c.lineTo(cx + i * width * 0.16, height); }
+          c.stroke();
+          for (let j = 0; j < 14; j++) {
+            const d = ((j + wd * 1.4) % 14) / 14;
+            const y = hy + (height - hy) * d * d;
+            const off = Math.random() < 0.15 ? (Math.random() - 0.5) * 60 : 0;
+            c.globalAlpha = 0.65 * d * k;
+            c.beginPath();
+            c.moveTo(off, y);
+            c.lineTo(width + off, y);
+            c.stroke();
+          }
+          // Warped cubes, getting more broken
+          const warp = prog(wd, 0.3, 3);
+          const crash = ease.inCubic(prog(t, T_CRASH, T_CRASH + 0.6));
+          const size = Math.min(width, height) * 0.3 * k * (1 + crash * 0.15);
+          c.globalAlpha = 0.95;
+          const pts = brokenCube(c, wd * 0.8, wd * 1.3, size, warp, '#ff6b7f', 2, t);
+          c.globalAlpha = 0.6 * (1 - crash);
+          brokenCube(c, -wd * 1.1, -wd * 1.6, size * 0.5, warp, '#2be4ff', 1.5, t + 1);
+          c.globalAlpha = 1;
+          for (const [px, py] of pts) glow(c, px + (Math.random() - 0.5) * warp * 8, py, 12, '255,120,140', 0.8 * k);
+
+          // ---- Error windows cascade (then crash down) ----
+          if (t >= T_WINDOWS) {
+            if (t < T_CRASH && t - lastWin > 0.065) {
+              lastWin = t;
+              const n = wins.length;
+              const lane = Math.floor(n / 16);
+              wins.push({ x: 14 + (n % 16) * 9 + lane * 40, y: height * 0.08 + (n % 16) * 22 + lane * 18, n, vy: 0, rot: 0, vr: (Math.random() - 0.5) * 3 });
+            }
+            const ww = Math.min(250, width - 60), wh = 96;
+            for (const w of wins) {
+              if (t >= T_CRASH) {
+                w.vy += 1600 * dt;
+                w.y += w.vy * dt;
+                w.rot += w.vr * dt;
+              }
+              if (w.y > height + 40) continue;
+              c.save();
+              c.translate(w.x + ww / 2, w.y + wh / 2);
+              c.rotate(w.rot);
+              errorWindow(c, -ww / 2, -wh / 2, ww, wh, w.n);
+              c.restore();
+            }
+            c.globalCompositeOperation = 'lighter';
+          }
+          if (Math.random() < 0.25 + warp * 0.3) bars(c, 1 + Math.floor(Math.random() * 3));
+
+          // Scanlines
+          c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = 0.18;
+          c.fillStyle = '#000';
+          for (let y = 0; y < height; y += 3) c.fillRect(0, y, width, 1);
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
+  // =====================================================================
+  // Mutation: Bounded: Unbound (1 in 5,000,000, ~10 s)
+  // The Bounded seal is already locked... and it fails:
+  //   0.3  orb, three seal rings, four chains and the hexagon barrier appear
+  //   2.2  the energy turns crimson, pushes harder, cracks spread over the barrier
+  //   4.8  the chains snap one by one, links flying away
+  //   5.4  the seal rings shatter into spinning pieces
+  //   5.9  the barrier explodes (flash) - the energy is free
+  //   6.0  raging energy whips tendrils across the screen, debris drifts around it
+  // =====================================================================
+  SCENES.bounded_unbound = () => {
+    const T_STRAIN = 2.2, T_SNAP = 4.8, T_RINGS = 5.4, T_FREE = 5.9;
+    let W, H, cx, cy, R, M;
+    let sparks = [], links = [], ringBits = [], shards = [], cracks = [], tendrils = [];
+
+    function layout(width, height) {
+      W = width; H = height; cx = width / 2; cy = height * 0.42; M = Math.min(width, height); R = M * 0.12;
+    }
+
+    const corners = () => [[0, 0], [W, 0], [0, H], [W, H]];
+    const hexPoint = (i, r, rot) => [cx + Math.cos(i / 6 * Math.PI * 2 + rot) * r, cy + Math.sin(i / 6 * Math.PI * 2 + rot) * r];
+
+    function chainLinks(x1, y1, x2, y2) {
+      const ang = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1);
+      const out = [];
+      for (let d = 0; d < len; d += 13) out.push({ x: x1 + Math.cos(ang) * d, y: y1 + Math.sin(ang) * d, ang, flat: out.length % 2 });
+      return out;
+    }
+
+    function drawLink(c, l) {
+      c.beginPath();
+      c.ellipse(l.x, l.y, 8, l.flat ? 2 : 4.5, l.ang, 0, Math.PI * 2);
+      c.stroke();
+    }
+
+    function sealRing(c, r, rot, ticks) {
+      c.beginPath();
+      c.arc(cx, cy, r, 0, Math.PI * 2);
+      c.stroke();
+      c.beginPath();
+      for (let i = 0; i < ticks; i++) {
+        const a = i / ticks * Math.PI * 2 + rot;
+        const inner = r - (i % 4 === 0 ? 10 : 5);
+        c.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+        c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      }
+      c.stroke();
+    }
+
+    return {
+      teaser: 'the seal is weakening…',
+      teaserAt: 0.4,
+      teaserEnd: 2.6,
+      flashAt: T_FREE,
+      flashColor: '#ff9ab0',
+      textAt: 9.4,
+      autoCloseAt: 24,
+
+      init(width, height) {
+        layout(width, height);
+        sparks = [];
+        for (let i = 0; i < 170; i++) {
+          const a = Math.random() * Math.PI * 2, v = 90 + Math.random() * 220;
+          sparks.push({ x: Math.cos(a) * 4, y: Math.sin(a) * 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s: 1 + Math.random() * 1.8 });
+        }
+        // Cracks across the barrier, growing from random edge points
+        cracks = [];
+        for (let i = 0; i < 9; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const pts = [[cx + Math.cos(a) * R * 2.55, cy + Math.sin(a) * R * 2.55]];
+          let dir = a + Math.PI + (Math.random() - 0.5);
+          for (let k = 0; k < 6; k++) {
+            dir += (Math.random() - 0.5) * 1.2;
+            const [lx, ly] = pts[pts.length - 1];
+            pts.push([lx + Math.cos(dir) * (8 + Math.random() * 14), ly + Math.sin(dir) * (8 + Math.random() * 14)]);
+          }
+          cracks.push({ pts, at: T_STRAIN + 0.4 + i * 0.25 });
+        }
+        tendrils = [];
+        for (let i = 0; i < 11; i++) tendrils.push({ a: i / 11 * Math.PI * 2, ph: Math.random() * 6.28, len: 0.6 + Math.random() * 0.5, w: 2 + Math.random() * 4 });
+        links = []; ringBits = []; shards = [];
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        const free = t >= T_FREE;
+        const strain = prog(t, T_STRAIN, T_FREE);
+        const fd = t - T_FREE;
+
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = free ? 'rgba(10,0,6,0.35)' : 'rgba(0,0,0,0.4)';
+        c.fillRect(0, 0, width, height);
+        c.save();
+        let shake = strain * 6;
+        [T_SNAP, T_SNAP + 0.15, T_SNAP + 0.3, T_SNAP + 0.45, T_RINGS].forEach(k => { const d = t - k; if (d >= 0 && d < 0.25) shake = Math.max(shake, 9 * (1 - d / 0.25)); });
+        if (free) shake = Math.max(4 + Math.sin(t * 3) * 2, 20 * Math.max(0, 1 - fd / 1.2));
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+        c.globalCompositeOperation = 'lighter';
+
+        const appear = prog(t, 0.3, 1.6);
+        // Energy color: warm orange -> crimson/violet as it breaks loose
+        const hotCol = strain < 0.5 ? '255,140,60' : '255,40,90';
+        const push = strain * (0.5 + 0.5 * Math.sin(t * (20 + strain * 20)));
+
+        // ---- Sparks: bounce inside the seal, fly free after it breaks ----
+        const bR = R * 1.9 * (1 + push * 0.08);
+        c.fillStyle = strain > 0.5 ? '#ff7a9a' : '#ffc890';
+        for (const p of sparks) {
+          const sp = free ? 2.4 : 1 + strain;
+          p.x += p.vx * dt * sp;
+          p.y += p.vy * dt * sp;
+          const d = Math.hypot(p.x, p.y);
+          if (!free && d > bR) {
+            const nx = p.x / d, ny = p.y / d, dot = p.vx * nx + p.vy * ny;
+            p.vx -= 2 * dot * nx; p.vy -= 2 * dot * ny;
+            p.x = nx * bR * 0.99; p.y = ny * bR * 0.99;
+          } else if (free && d > Math.max(width, height)) {
+            p.x = p.y = 0;
+          }
+          c.globalAlpha = appear * 0.9;
+          c.fillRect(cx + p.x, cy + p.y, p.s, p.s);
+        }
+
+        // ---- The energy ----
+        const flick = 1 + Math.sin(t * 13) * 0.08 + Math.random() * 0.08 * strain;
+        const size = R * (0.6 + push * 0.4 + (free ? 1.2 * ease.outCubic(prog(fd, 0, 1.5)) : 0)) * flick;
+        glow(c, cx, cy, size * 4.5, hotCol, 0.55 * appear);
+        glow(c, cx, cy, size * 1.5, free ? '255,170,200' : '255,220,180', 0.9 * appear);
+        glow(c, cx, cy, size * 0.55, '255,255,255', appear);
+
+        if (!free) {
+          // ---- Seal rings ----
+          const radii = [R * 1.25, R * 1.6, R * 1.95];
+          c.strokeStyle = '#bfeaff';
+          c.lineWidth = 1.6;
+          if (t < T_RINGS) {
+            radii.forEach((r, i) => {
+              const wob = 1 + push * 0.08 * Math.sin(t * 25 + i);
+              c.globalAlpha = 0.85 * appear;
+              sealRing(c, r * wob, (i % 2 ? -1 : 1) * t * (0.6 + i * 0.2 + strain), 24 + i * 12);
+            });
+          } else if (!ringBits.length) {
+            // Shatter the rings into flying arcs
+            radii.forEach((r, i) => {
+              for (let k = 0; k < 7; k++) {
+                const a0 = k / 7 * Math.PI * 2 + Math.random() * 0.2;
+                ringBits.push({ r, a0, a1: a0 + 0.6 + Math.random() * 0.25, v: 120 + Math.random() * 220, spin: (Math.random() - 0.5) * 6, d: 0, rot: 0 });
+              }
+            });
+          }
+          // ---- Barrier with growing cracks ----
+          const hr = R * 2.6;
+          c.beginPath();
+          for (let i = 0; i <= 6; i++) { const [x, y] = hexPoint(i, hr, t * 0.15); if (i) c.lineTo(x, y); else c.moveTo(x, y); }
+          c.globalAlpha = 0.07 * appear;
+          c.fillStyle = '#9fe0ff';
+          c.fill();
+          c.globalAlpha = 0.9 * appear;
+          c.strokeStyle = strain > 0.6 && Math.random() < 0.3 ? '#ff6b8a' : '#e0f6ff';
+          c.lineWidth = 2.5;
+          c.stroke();
+          c.lineWidth = 1.5;
+          for (const cr of cracks) {
+            const k = prog(t, cr.at, cr.at + 0.5);
+            if (k <= 0) continue;
+            c.globalAlpha = 0.9;
+            c.strokeStyle = '#ffffff';
+            c.beginPath();
+            const n = Math.max(2, Math.ceil(cr.pts.length * k));
+            c.moveTo(cr.pts[0][0], cr.pts[0][1]);
+            for (let i = 1; i < n; i++) c.lineTo(cr.pts[i][0], cr.pts[i][1]);
+            c.stroke();
+          }
+          // ---- Chains: hold, tremble, then snap one by one ----
+          c.strokeStyle = '#d6f2ff';
+          c.lineWidth = 2;
+          corners().forEach(([x, y], i) => {
+            const ang = Math.atan2(y - cy, x - cx);
+            const ex = cx + Math.cos(ang) * (R * 1.95 + 10), ey = cy + Math.sin(ang) * (R * 1.95 + 10);
+            const k = ease.outCubic(prog(t, 0.6 + i * 0.15, 1.1 + i * 0.15));
+            const snapAt = T_SNAP + i * 0.15;
+            if (t < snapAt) {
+              const tr = push * 4;
+              const ls = chainLinks(x, y, ex + (Math.random() - 0.5) * tr, ey + (Math.random() - 0.5) * tr);
+              const n = Math.floor(ls.length * k);
+              c.globalAlpha = 0.85;
+              for (let j = 0; j < n; j++) drawLink(c, ls[j]);
+            } else if (!links.some(l => l.chain === i)) {
+              // Snap: the links fly apart
+              chainLinks(x, y, ex, ey).forEach((l, j, arr) => {
+                const away = j > arr.length / 2 ? 1 : -1;
+                links.push(Object.assign(l, { chain: i, vx: Math.cos(ang) * 160 * away + (Math.random() - 0.5) * 200, vy: Math.sin(ang) * 160 * away + (Math.random() - 0.5) * 200, va: (Math.random() - 0.5) * 8 }));
+              });
+            }
+          });
+        } else if (!shards.length) {
+          // Barrier explodes into shards
+          for (let i = 0; i < 6; i++) {
+            const [x1, y1] = hexPoint(i, R * 2.6, t * 0.15), [x2, y2] = hexPoint(i + 1, R * 2.6, t * 0.15);
+            for (let k = 0; k < 4; k++) {
+              const f0 = k / 4, f1 = (k + 1) / 4;
+              const a = Math.atan2((y1 + y2) / 2 - cy, (x1 + x2) / 2 - cx) + (Math.random() - 0.5) * 0.6;
+              shards.push({ x1: x1 + (x2 - x1) * f0, y1: y1 + (y2 - y1) * f0, x2: x1 + (x2 - x1) * f1, y2: y1 + (y2 - y1) * f1, vx: Math.cos(a) * (200 + Math.random() * 400), vy: Math.sin(a) * (200 + Math.random() * 400), dx: 0, dy: 0, rot: 0, va: (Math.random() - 0.5) * 10 });
+            }
+          }
+        }
+
+        // ---- Flying debris: chain links, ring pieces, barrier shards ----
+        const drag = Math.pow(0.97, dt * 60);
+        const debrisFade = 1 - prog(t, 7.6, 9.2) * 0.85; // clears the way for the title
+        c.strokeStyle = '#d6f2ff';
+        c.lineWidth = 2;
+        for (const l of links) {
+          l.vx *= drag; l.vy *= drag;
+          l.x += l.vx * dt; l.y += l.vy * dt; l.ang += l.va * dt;
+          c.globalAlpha = 0.75 * debrisFade;
+          drawLink(c, l);
+        }
+        c.strokeStyle = '#bfeaff';
+        c.lineWidth = 2;
+        for (const b of ringBits) {
+          b.v *= drag; b.d += b.v * dt; b.rot += b.spin * dt;
+          const mid = (b.a0 + b.a1) / 2;
+          const ox = Math.cos(mid) * b.d, oy = Math.sin(mid) * b.d;
+          c.globalAlpha = 0.8 * debrisFade;
+          c.beginPath();
+          c.arc(cx + ox, cy + oy, b.r, b.a0 + b.rot, b.a1 + b.rot);
+          c.stroke();
+        }
+        c.lineWidth = 2.5;
+        c.strokeStyle = '#e0f6ff';
+        for (const s of shards) {
+          s.vx *= drag; s.vy *= drag;
+          s.dx += s.vx * dt; s.dy += s.vy * dt; s.rot += s.va * dt;
+          const mx = (s.x1 + s.x2) / 2 + s.dx, my = (s.y1 + s.y2) / 2 + s.dy;
+          const hl = Math.hypot(s.x2 - s.x1, s.y2 - s.y1) / 2, a = Math.atan2(s.y2 - s.y1, s.x2 - s.x1) + s.rot;
+          c.globalAlpha = 0.9 * Math.max(0, 1 - fd / 3);
+          c.beginPath();
+          c.moveTo(mx - Math.cos(a) * hl, my - Math.sin(a) * hl);
+          c.lineTo(mx + Math.cos(a) * hl, my + Math.sin(a) * hl);
+          c.stroke();
+        }
+
+        // ---- Unbound: tendrils of energy whipping outward ----
+        if (free) {
+          const k = ease.outCubic(prog(fd, 0, 1.2));
+          for (const td of tendrils) {
+            const len = M * td.len * k * (0.85 + 0.15 * Math.sin(t * 2 + td.ph));
+            const base = td.a + t * 0.35;
+            for (const [lw, col, al] of [[td.w * 3, '255,40,90', 0.25], [td.w, '255,120,170', 0.7], [1.2, '255,235,245', 0.95]]) {
+              c.globalAlpha = al;
+              c.strokeStyle = `rgb(${col})`;
+              c.lineWidth = lw;
+              c.beginPath();
+              for (let i = 0; i <= 18; i++) {
+                const f = i / 18;
+                const wave = Math.sin(f * 9 - t * 7 + td.ph) * 0.35 * f;
+                const a = base + wave;
+                const x = cx + Math.cos(a) * len * f, y = cy + Math.sin(a) * len * f;
+                if (i) c.lineTo(x, y); else c.moveTo(x, y);
+              }
+              c.stroke();
+            }
+          }
+          // Shockwave out of the broken seal
+          const sw = prog(fd, 0, 1.4);
+          if (sw < 1) {
+            c.globalAlpha = (1 - sw) * 0.85;
+            c.strokeStyle = '#ffd0dc';
+            c.lineWidth = 5 * (1 - sw) + 1;
+            c.beginPath();
+            c.arc(cx, cy, sw * Math.hypot(width, height) * 0.7, 0, Math.PI * 2);
+            c.stroke();
+          }
+          glow(c, cx, cy, M * 0.9, '200,20,80', 0.18 * k);
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
   return { setup, has, play, tap, get active() { return running; } };
 })();
