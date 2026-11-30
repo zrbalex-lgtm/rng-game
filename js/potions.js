@@ -94,10 +94,11 @@ const Potions = (() => {
   }
 
   // Luck for the next roll; uses up one waiting next-roll potion if there is one.
-  function takeRollLuck(data) {
+  // extra = permanent device luck (0.25 = +25%), added like another luck potion
+  function takeRollLuck(data, extra = 0) {
     state(data);
     const next = data.pending.length ? data.pending.shift() : 1;
-    return timedLuck(data) * next;
+    return (timedLuck(data) + extra) * next;
   }
 
   return { get, describe, state, give, use, tick, timedLuck, speed, takeRollLuck };

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d17">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Aura RNG</title>
-  <link rel="stylesheet" href="css/style.css?v=27">
+  <link rel="stylesheet" href="css/style.css?v=28">
 </head>
 <body>
 
@@ -109,13 +109,22 @@
         <span id="shop-coins" class="shop-coins"></span>
         <button class="icon-btn" data-close aria-label="Close">&#10005;</button>
       </div>
-      <div class="shop-body">
+      <div class="shop-tabs">
+        <button class="shop-tab active" data-tab="deals">Deals</button>
+        <button class="shop-tab" data-tab="craft">Crafting</button>
+      </div>
+      <div id="shop-deals" class="shop-body">
         <div id="shop-timer" class="shop-timer"></div>
         <div class="reward-section">Deals</div>
         <div id="shop-free" class="deal-grid"></div>
         <div class="reward-section vip-title">VIP deals</div>
         <div id="shop-vip" class="deal-grid"></div>
         <div id="shop-vip-bar" class="vip-bar"></div>
+      </div>
+      <div id="shop-craft" class="shop-body" hidden>
+        <div id="craft-summary" class="craft-summary"></div>
+        <div class="vip-note">Each device can be crafted once. Crafting uses up the auras.</div>
+        <div id="craft-list" class="craft-list"></div>
       </div>
     </div>
   </div>
@@ -178,6 +187,13 @@
           <button class="btn small secondary" data-dev="glitch-stop">Stop</button>
         </div>
 
+        <div class="dev-label">Devices</div>
+        <div class="dev-row">
+          <select id="dev-device"></select>
+          <button class="btn small primary" data-dev="dev-ingredients">Give auras</button>
+        </div>
+        <button class="btn small danger" data-dev="dev-reset-devices">Remove all devices</button>
+
         <label class="dev-label" for="dev-potion">Potions</label>
         <div class="dev-row">
           <select id="dev-potion"></select>
@@ -233,20 +249,22 @@
   </div>
 
   <!-- ?v=N forces browsers to load fresh files after an update: bump N on every release. -->
-  <!-- Load order matters: data -> storage -> rng -> pity -> potions -> rewards -> shop -> events -> game core -> cutscenes -> ui -> rewards ui -> shop ui -> events ui -->
-  <script src="js/auras.js?v=27"></script>
-  <script src="js/storage.js?v=27"></script>
-  <script src="js/rng.js?v=27"></script>
-  <script src="js/pity.js?v=27"></script>
-  <script src="js/potions.js?v=27"></script>
-  <script src="js/rewards.js?v=27"></script>
-  <script src="js/shop.js?v=27"></script>
-  <script src="js/events.js?v=27"></script>
-  <script src="js/game.js?v=27"></script>
-  <script src="js/cutscenes.js?v=27"></script>
-  <script src="js/ui.js?v=27"></script>
-  <script src="js/rewards-ui.js?v=27"></script>
-  <script src="js/shop-ui.js?v=27"></script>
-  <script src="js/events-ui.js?v=27"></script>
+  <!-- Load order matters: data -> storage -> rng -> pity -> potions -> devices -> rewards -> shop -> events -> game core -> cutscenes -> ui -> rewards ui -> shop ui -> crafting ui -> events ui -->
+  <script src="js/auras.js?v=28"></script>
+  <script src="js/storage.js?v=28"></script>
+  <script src="js/rng.js?v=28"></script>
+  <script src="js/pity.js?v=28"></script>
+  <script src="js/potions.js?v=28"></script>
+  <script src="js/devices.js?v=28"></script>
+  <script src="js/rewards.js?v=28"></script>
+  <script src="js/shop.js?v=28"></script>
+  <script src="js/events.js?v=28"></script>
+  <script src="js/game.js?v=28"></script>
+  <script src="js/cutscenes.js?v=28"></script>
+  <script src="js/ui.js?v=28"></script>
+  <script src="js/rewards-ui.js?v=28"></script>
+  <script src="js/shop-ui.js?v=28"></script>
+  <script src="js/crafting-ui.js?v=28"></script>
+  <script src="js/events-ui.js?v=28"></script>
 </body>
 </html>

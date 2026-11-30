@@ -15,6 +15,9 @@ const Game = (() => {
     d.achievements = d.achievements || {};
     d.rolls = d.rolls || 0;
     d.best = d.best || null;
+    // Auras ever found stay "discovered" even when crafting uses them all up
+    d.discovered = d.discovered || {};
+    for (const [id, n] of Object.entries(d.inventory)) if (n > 0) d.discovered[id] = true;
     return d;
   }
 
@@ -35,7 +38,10 @@ const Game = (() => {
   function record(aura, { save = true } = {}) {
     data.rolls++;
     const prev = data.inventory[aura.id] || 0;
+    const wasKnown = prev > 0 || !!(data.discovered && data.discovered[aura.id]); // used-up auras aren't "new" again
     data.inventory[aura.id] = prev + 1;
+    data.discovered = data.discovered || {};
+    data.discovered[aura.id] = true;
     if (typeof Pity !== 'undefined') Pity.update(data, aura);
     const coins = typeof auraCoins === 'function' ? auraCoins(aura) : 0;
     data.coins = (data.coins || 0) + coins;
@@ -53,12 +59,13 @@ const Game = (() => {
     if (!best || aura.chance > best.chance) data.best = aura.id;
 
     if (save) persist();
-    return { aura, isNew: prev === 0, count: prev + 1, isRarest, firstRarest, coins };
+    return { aura, isNew: !wasKnown, count: prev + 1, isRarest, firstRarest, coins };
   }
 
   // Normal roll for the active account (with the hidden pity guarantee if present).
   function nextAura() {
-    const luck = typeof Potions !== 'undefined' ? Potions.takeRollLuck(data) : 1;
+    const deviceLuck = typeof Devices !== 'undefined' ? Devices.luckBonus(data) : 0;
+    const luck = typeof Potions !== 'undefined' ? Potions.takeRollLuck(data, deviceLuck) : 1 + deviceLuck;
     const glitch = typeof GlitchEvent !== 'undefined' && GlitchEvent.active();
     // The Glitch event secretly multiplies luck; it is not shown anywhere
     const base = RNG.roll(luck * (glitch ? GLITCH_LUCK : 1), glitch);
@@ -72,8 +79,10 @@ const Game = (() => {
     if (slot >= 0) Storage.save(slot, data);
   }
 
+  // Discovered auras (found at least once, even if crafting used them up)
   function ownedCount(d = data) {
-    return AURAS.filter(a => (d.inventory[a.id] || 0) > 0).length;
+    const disc = d.discovered || {};
+    return AURAS.filter(a => disc[a.id] || (d.inventory[a.id] || 0) > 0).length;
   }
 
   function reset() {
@@ -91,6 +100,8 @@ const Game = (() => {
     data.rewards = {};
     data.chestRun = null;
     data.shop = null;
+    data.devices = {};
+    data.discovered = {};
     persist();
   }
 

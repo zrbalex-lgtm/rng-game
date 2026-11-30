@@ -79,7 +79,7 @@
 
     if (data) {
       name.textContent = data.name; // textContent avoids HTML injection from names
-      meta.textContent = `${(data.rolls || 0).toLocaleString('en-US')} rolls · ${Game.ownedCount({ inventory: data.inventory || {} })}/${AURAS.length} auras`;
+      meta.textContent = `${(data.rolls || 0).toLocaleString('en-US')} rolls · ${Game.ownedCount({ inventory: data.inventory || {}, discovered: data.discovered || {} })}/${AURAS.length} auras`;
 
       const play = makeBtn('Play', 'btn small primary', () => enterGame(i));
       const del = makeBtn('Delete', 'btn small danger', () => {
@@ -198,7 +198,7 @@
     let step = 0;
     const speed = rollSpeed();
     // Spin names follow timed luck only (not a waiting next-roll drop)
-    const spinLuck = Game.data && typeof Potions !== 'undefined' ? Potions.timedLuck(Game.data) : 1;
+    const spinLuck = Game.data && typeof Potions !== 'undefined' ? Potions.timedLuck(Game.data) + (typeof Devices !== 'undefined' ? Devices.luckBonus(Game.data) : 0) : 1;
     let delay = 45 / speed; // speed potions shorten the whole spin
 
     el.card.className = 'roll-card spinning';
@@ -274,7 +274,9 @@
   // ---------- Potions ----------
 
   function rollSpeed() {
-    return Game.data && typeof Potions !== 'undefined' ? Potions.speed(Game.data) : 1;
+    if (!Game.data) return 1;
+    const potion = typeof Potions !== 'undefined' ? Potions.speed(Game.data) : 1;
+    return potion + (typeof Devices !== 'undefined' ? Devices.speedBonus(Game.data) : 0); // devices add on top
   }
 
   function renderPotions() {
@@ -336,6 +338,10 @@
     if (d.pending.length) {
       const more = d.pending.length > 1 ? ` (+${d.pending.length - 1})` : '';
       chip(`Next roll ${formatMult(d.pending[0])}${more}`, '#ffd36b');
+    }
+    if (typeof Devices !== 'undefined') {
+      const dl = Math.round(Devices.luckBonus(d) * 100), ds = Math.round(Devices.speedBonus(d) * 100);
+      if (dl || ds) chip(`Devices: ${[dl ? `+${dl.toLocaleString('en-US')}% luck` : '', ds ? `+${ds}% speed` : ''].filter(Boolean).join(' · ')}`, '#ffd36b');
     }
     const luck = Potions.timedLuck(d);
     if (d.effects.filter(e => e.kind === 'luck').length > 1) chip(`Total luck ${formatMult(+luck.toFixed(2))}`, '#6ee7a8');
@@ -416,17 +422,18 @@
     const baseChance = a => (a.mutationOf ? getAura(a.mutationOf).chance + 0.5 : a.chance);
     [...AURAS].sort((a, b) => baseChance(a) - baseChance(b)).forEach(aura => {
       const count = inv[aura.id] || 0;
+      const known = count > 0 || !!(Game.data.discovered || {})[aura.id];
       const item = document.createElement('div');
-      item.className = 'inv-item' + (count ? '' : ' locked');
+      item.className = 'inv-item' + (known ? '' : ' locked');
       item.style.setProperty('--c', TIERS[aura.tier].color);
 
       const name = document.createElement('div');
       name.className = 'inv-name';
-      name.textContent = count ? aura.name : '???';
+      name.textContent = known ? aura.name : '???';
 
       const tier = document.createElement('div');
       tier.className = 'inv-tier';
-      tier.textContent = count ? TIERS[aura.tier].label + (aura.mutationOf ? ' · Mutation' : '') : (aura.mutationOf ? 'Locked mutation' : 'Locked');
+      tier.textContent = known ? TIERS[aura.tier].label + (aura.mutationOf ? ' · Mutation' : '') : (aura.mutationOf ? 'Locked mutation' : 'Locked');
 
       const chance = document.createElement('div');
       chance.className = 'inv-chance';
@@ -434,7 +441,7 @@
 
       const cnt = document.createElement('div');
       cnt.className = 'inv-count';
-      cnt.textContent = count ? `×${count.toLocaleString('en-US')}` : '';
+      cnt.textContent = known ? `×${count.toLocaleString('en-US')}` : '';
 
       item.append(name, tier, chance, cnt);
       el.invGrid.appendChild(item);

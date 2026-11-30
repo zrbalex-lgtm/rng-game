@@ -535,6 +535,49 @@ body.glitching .roll-card { animation: card-glitch 3.2s steps(1) infinite; }
   50% { box-shadow: 0 0 24px -4px var(--c); }
 }
 
+/* ===== Shop tabs + crafting ===== */
+.shop-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+.shop-tab {
+  padding: 9px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--muted);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.shop-tab.active { color: #10131f; background: #ffd36b; border-color: #ffd36b; }
+.shop-body[hidden] { display: none; }
+.craft-summary { font-size: 13px; font-weight: 800; color: #ffd36b; margin-bottom: 4px; }
+.craft-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.device-card {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-left: 4px solid #6b7391;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.device-card.ready { border-left-color: #6ee7a8; box-shadow: 0 0 14px -6px #6ee7a8; }
+.device-card.crafted { border-left-color: #ffd36b; opacity: 0.85; }
+.device-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.device-name { font-weight: 900; }
+.device-card.crafted .device-name { color: #ffd36b; }
+.device-boost { font-size: 12px; font-weight: 800; color: #6ee7a8; }
+.device-recipe { display: flex; flex-direction: column; gap: 6px; }
+.rec-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 12px; }
+.rec-name { font-weight: 700; }
+.rec-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.rec-row.ok .rec-count { color: #6ee7a8; }
+.rec-bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.rec-bar > div { height: 100%; background: #6ee7a8; }
+.device-btn { width: 100%; }
+.device-btn.armed { background: #ffd36b; color: #10131f; }
+.device-done { font-size: 13px; font-weight: 800; color: #ffd36b; }
+
 /* ===== Potions ===== */
 .potion-list { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
 .potion-item {
