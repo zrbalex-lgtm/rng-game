@@ -51,6 +51,9 @@ const AURAS = [
   { id: 'singularity', name: 'Galaxy',       chance: 16384, tier: 'cosmic' },
 
   // Added in update 3
+  // Lucky auras (ingredients for future crafting)
+  { id: 'luck',         name: 'Luck',          chance: 77,      tier: 'epic' },
+  { id: 'fortune',      name: 'Fortune',       chance: 777,     tier: 'mythic' },
   // Added in batch 1
   { id: 'thunderstorm', name: 'Thunderstorm',  chance: 2500,    tier: 'divine' },
   { id: 'sakura',       name: 'Sakura',        chance: 5000,    tier: 'cosmic' },
