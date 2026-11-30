@@ -5014,5 +5014,552 @@ const Cutscene = (() => {
     };
   };
 
+  // =====================================================================
+  // Mutation: Hollow Purple: Overload (1 in 50,000,000, ~12 s)
+  //   1.0  TWO blue orbs (pulling) and TWO red orbs (pushing) appear in the four corners
+  //   3.0  all four spiral into a vortex, lightning arcing between every pair
+  //   5.6  they fuse (flash) into a purple sphere far bigger than normal...
+  //   5.6  ...that won't settle: it swells, cracks white, throws lightning at the edges
+  //   8.2  it suddenly crushes into a single point - silence
+  //   8.6  OVERLOAD: a purple-white blast swallows the screen, three shock rings
+  //   9.5  a violet void remains around a burning purple ring with lightning crawling over it
+  // =====================================================================
+  SCENES.hollowpurple_overload = () => {
+    const T_ORBS = 1.0, T_SPIRAL = 3.0, T_FUSE = 5.6, T_CRUSH = 8.2, T_BLAST = 8.6;
+    let W, H, cx, cy, M, diag;
+    let orbs = [], cracks = [], embers = [];
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; cy = height * 0.42; M = Math.min(width, height); diag = Math.hypot(width, height); }
+
+    function bolt(c, x1, y1, x2, y2, spread, segs = 9) {
+      c.beginPath();
+      c.moveTo(x1, y1);
+      for (let i = 1; i < segs; i++) {
+        const k = i / segs;
+        c.lineTo(x1 + (x2 - x1) * k + (Math.random() - 0.5) * spread, y1 + (y2 - y1) * k + (Math.random() - 0.5) * spread);
+      }
+      c.lineTo(x2, y2);
+      c.stroke();
+    }
+
+    function crackle(c, r, amount) {
+      c.beginPath();
+      for (let i = 0; i <= 56; i++) {
+        const a = i / 56 * Math.PI * 2, rr = r + (Math.random() - 0.5) * amount;
+        if (i) c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); else c.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+      }
+      c.stroke();
+    }
+
+    // Orb positions: start in four corners, spiral into the center
+    function orbPos(o, t) {
+      const k = ease.inCubic(prog(t, T_SPIRAL, T_FUSE));
+      const a = o.a0 + k * Math.PI * 3;
+      const d = o.d0 * (1 - k);
+      return [cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8];
+    }
+
+    return {
+      teaser: 'too much power…',
+      teaserAt: 0.3,
+      teaserEnd: 2.6,
+      flashAt: T_FUSE,
+      flashColor: '#e3c4ff',
+      textAt: 11.2,
+      autoCloseAt: 28,
+
+      init(width, height) {
+        layout(width, height);
+        orbs = [];
+        const d0 = M * 0.42;
+        [['blue', -Math.PI * 0.75], ['red', -Math.PI * 0.25], ['blue', Math.PI * 0.25], ['red', Math.PI * 0.75]].forEach(([kind, a0], i) => {
+          const parts = [];
+          for (let k = 0; k < 120; k++) {
+            const a = Math.random() * Math.PI * 2;
+            parts.push(kind === 'blue'
+              ? { a, r: 20 + Math.random() * 100, sp: 0.6 + Math.random() * 0.8, s: 1 + Math.random() * 1.5 }
+              : { a, r: Math.random() * 90, v: 70 + Math.random() * 140, s: 1 + Math.random() * 1.6 });
+          }
+          orbs.push({ kind, a0, d0, parts, appear: T_ORBS + i * 0.35 });
+        });
+        cracks = [];
+        for (let i = 0; i < 12; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const pts = [[0, 0]];
+          let dir = a;
+          for (let k = 0; k < 5; k++) {
+            dir += (Math.random() - 0.5) * 0.9;
+            const [lx, ly] = pts[pts.length - 1];
+            pts.push([lx + Math.cos(dir) * 0.2, ly + Math.sin(dir) * 0.2]);
+          }
+          cracks.push({ pts, at: 6.4 + i * 0.13 });
+        }
+        embers = [];
+        for (let i = 0; i < 160; i++) embers.push({ x: Math.random(), y: Math.random(), v: 10 + Math.random() * 40, s: 0.8 + Math.random() * 2, p: Math.random() * 6.28 });
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        const bd = t - T_BLAST;
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = bd >= 0.9 ? 'rgba(12,0,22,0.4)' : 'rgba(0,0,0,0.33)';
+        c.fillRect(0, 0, width, height);
+
+        // Shake: grows with the overload, stops dead on the crush, huge on the blast
+        let shake = 0;
+        if (t > T_SPIRAL && t < T_FUSE) shake = prog(t, T_SPIRAL, T_FUSE) * 8;
+        if (t >= T_FUSE && t < T_CRUSH) shake = 6 + prog(t, T_FUSE, T_CRUSH) * 12;
+        if (bd >= 0) shake = 26 * Math.max(0, 1 - bd / 2) + (bd > 0.9 ? 2 : 0);
+        c.save();
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+        c.globalCompositeOperation = 'lighter';
+
+        // ---- Four orbs ----
+        if (t < T_FUSE) {
+          const pos = orbs.map(o => orbPos(o, t));
+          orbs.forEach((o, i) => {
+            const vis = prog(t, o.appear, o.appear + 0.7);
+            if (vis <= 0) return;
+            const [x, y] = pos[i];
+            if (o.kind === 'blue') {
+              c.fillStyle = '#9fd0ff';
+              for (const p of o.parts) {
+                p.r -= (40 + 1200 / (p.r + 10)) * p.sp * dt;
+                p.a += (2.5 + 50 / (p.r + 8)) * dt;
+                if (p.r < 4) { p.r = 60 + Math.random() * 70; p.a = Math.random() * Math.PI * 2; }
+                c.globalAlpha = vis * 0.85;
+                c.fillRect(x + Math.cos(p.a) * p.r, y + Math.sin(p.a) * p.r, p.s, p.s);
+              }
+              glow(c, x, y, 70 * vis, '60,140,255', 0.7);
+              glow(c, x, y, 18 * vis, '220,240,255', 1);
+            } else {
+              c.fillStyle = '#ffa090';
+              for (const p of o.parts) {
+                p.r += p.v * dt;
+                if (p.r > 120) p.r = 3;
+                c.globalAlpha = vis * (1 - p.r / 120);
+                c.fillRect(x + Math.cos(p.a) * p.r, y + Math.sin(p.a) * p.r, p.s, p.s);
+              }
+              glow(c, x, y, 70 * vis, '255,50,50', 0.7);
+              glow(c, x, y, 18 * vis, '255,230,220', 1);
+            }
+          });
+          // Lightning between every pair once they start spiraling
+          if (t >= T_SPIRAL) {
+            const k = prog(t, T_SPIRAL, T_FUSE);
+            c.lineWidth = 1.4;
+            for (let i = 0; i < 4; i++) {
+              for (let j = i + 1; j < 4; j++) {
+                if (Math.random() > 0.3 + k * 0.6) continue;
+                c.globalAlpha = 0.5 + Math.random() * 0.5;
+                c.strokeStyle = Math.random() < 0.5 ? '#d9b3ff' : '#ffffff';
+                bolt(c, pos[i][0], pos[i][1], pos[j][0], pos[j][1], 26);
+              }
+            }
+            glow(c, cx, cy, 60 + k * 200, '170,80,255', 0.15 + k * 0.5);
+          }
+        }
+
+        // ---- The overloaded sphere ----
+        if (t >= T_FUSE && bd < 0) {
+          const form = ease.outCubic(prog(t, T_FUSE, T_FUSE + 0.8));
+          const over = prog(t, T_FUSE + 0.6, T_CRUSH);
+          const crush = ease.inCubic(prog(t, T_CRUSH, T_BLAST - 0.05));
+          // Heartbeat-like pulses that get faster and harder
+          const pulse = Math.pow(Math.max(0, Math.sin(t * (6 + over * 14))), 6) * over;
+          const r = M * (0.12 + form * 0.1 + over * 0.12 + pulse * 0.05) * (1 - crush * 0.98);
+
+          glow(c, cx, cy, r * 3.2, '150,60,255', 0.6);
+          // Solid sphere, turning white-hot as it overloads
+          c.globalCompositeOperation = 'source-over';
+          const sg = c.createRadialGradient(cx, cy, 0, cx, cy, r);
+          sg.addColorStop(0, '#ffffff');
+          sg.addColorStop(0.25 + over * 0.3, over > 0.6 ? '#f0d8ff' : '#c48bff');
+          sg.addColorStop(0.75, '#6a22c9');
+          sg.addColorStop(0.93, '#a35cff');
+          sg.addColorStop(1, 'rgba(235,200,255,0.95)');
+          c.fillStyle = sg;
+          c.beginPath();
+          c.arc(cx, cy, r, 0, Math.PI * 2);
+          c.fill();
+          c.globalCompositeOperation = 'lighter';
+
+          // White cracks spreading over the sphere
+          c.strokeStyle = '#ffffff';
+          c.lineWidth = 2;
+          for (const cr of cracks) {
+            const k = prog(t, cr.at, cr.at + 0.35);
+            if (k <= 0 || crush > 0.5) continue;
+            c.globalAlpha = 0.9;
+            c.beginPath();
+            const n = Math.max(2, Math.ceil(cr.pts.length * k));
+            for (let i = 0; i < n; i++) {
+              const x = cx + cr.pts[i][0] * r * 4, y = cy + cr.pts[i][1] * r * 4;
+              if (i) c.lineTo(x, y); else c.moveTo(x, y);
+            }
+            c.stroke();
+          }
+
+          // Crackling rim and lightning thrown at the screen edges
+          c.strokeStyle = '#ecd6ff';
+          c.lineWidth = 2;
+          c.globalAlpha = 0.85;
+          crackle(c, r * 1.02, 6 + over * 18);
+          c.globalAlpha = 0.5;
+          crackle(c, r * (1.3 + pulse * 0.3), 12 + over * 30);
+          const bolts = Math.round(2 + over * 6);
+          c.lineWidth = 1.5;
+          for (let i = 0; i < bolts && crush === 0; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const len = r * (1.5 + Math.random() * (1.5 + over * 4));
+            c.globalAlpha = 0.6 + Math.random() * 0.4;
+            c.strokeStyle = Math.random() < 0.5 ? '#f3e6ff' : '#b47cff';
+            bolt(c, cx + Math.cos(a) * r, cy + Math.sin(a) * r, cx + Math.cos(a) * len, cy + Math.sin(a) * len, 22, 7);
+          }
+          // Pulse rings
+          if (pulse > 0.5) {
+            c.globalAlpha = (pulse - 0.5) * 1.4;
+            c.strokeStyle = '#d9b3ff';
+            c.lineWidth = 3;
+            c.beginPath();
+            c.arc(cx, cy, r * (1.6 + pulse), 0, Math.PI * 2);
+            c.stroke();
+          }
+          if (crush > 0) glow(c, cx, cy, 10 + (1 - crush) * 40, '255,255,255', crush);
+          c.globalAlpha = 1;
+        }
+
+        // ---- OVERLOAD blast ----
+        if (bd >= 0) {
+          const k = ease.outCubic(prog(bd, 0, 1.2));
+          const fade = 1 - prog(bd, 0.6, 1.6);
+          if (fade > 0) {
+            glow(c, cx, cy, diag * (0.2 + k * 0.9), '200,120,255', fade);
+            glow(c, cx, cy, diag * (0.1 + k * 0.5), '255,255,255', fade);
+            c.globalCompositeOperation = 'source-over';
+            c.globalAlpha = Math.max(0, fade - 0.2) * 0.9;
+            c.fillStyle = '#c49aff';
+            c.fillRect(-30, -30, width + 60, height + 60);
+            c.globalCompositeOperation = 'lighter';
+          }
+          // Three shock rings
+          for (let i = 0; i < 3; i++) {
+            const s = prog(bd - i * 0.22, 0, 1.6);
+            if (s <= 0 || s >= 1) continue;
+            c.globalAlpha = (1 - s) * 0.9;
+            c.strokeStyle = i === 1 ? '#ffffff' : '#c08bff';
+            c.lineWidth = 7 * (1 - s) + 1;
+            c.beginPath();
+            c.arc(cx, cy, s * diag * 0.85, 0, Math.PI * 2);
+            c.stroke();
+          }
+
+          // The void that is left: a burning purple ring with lightning crawling over it
+          const v = prog(bd, 0.9, 2.2);
+          if (v > 0) {
+            for (const e of embers) {
+              e.y -= e.v * dt / height;
+              if (e.y < -0.02) e.y = 1.02;
+              c.globalAlpha = v * (0.35 + 0.35 * Math.sin(t * 4 + e.p));
+              c.fillStyle = e.p < 3 ? '#d6b0ff' : '#8f5bff';
+              c.fillRect(e.x * width, e.y * height, e.s, e.s);
+            }
+            const rr = M * 0.3;
+            glow(c, cx, cy, rr * 2.2, '140,50,255', 0.35 * v);
+            c.globalCompositeOperation = 'source-over';
+            c.globalAlpha = v;
+            c.fillStyle = '#05000a';
+            c.beginPath();
+            c.arc(cx, cy, rr * 0.92, 0, Math.PI * 2);
+            c.fill();
+            c.globalCompositeOperation = 'lighter';
+            for (const [lw, col, al] of [[12, '#7a2cff', 0.3], [5, '#b47cff', 0.7], [2, '#f3e6ff', 1]]) {
+              c.globalAlpha = al * v;
+              c.strokeStyle = col;
+              c.lineWidth = lw;
+              crackle(c, rr, 4);
+            }
+            c.lineWidth = 1.4;
+            for (let i = 0; i < 3; i++) {
+              const a = t * 1.5 + i * 2.1, a2 = a + 0.8 + Math.random() * 0.5;
+              c.globalAlpha = v * 0.8;
+              c.strokeStyle = '#ffffff';
+              bolt(c, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, cx + Math.cos(a2) * rr, cy + Math.sin(a2) * rr, 30, 8);
+            }
+          }
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
+  // =====================================================================
+  // Mutation: Nuclear: Meltdown (1 in 2,400,000, ~9 s)
+  //   0.2  red alarm, a green radiation sign, CORE TEMP climbing, static noise
+  //   2.4  the reactor core: a ring of fuel rods heating from green to white
+  //   4.2  the rods crack and bend, TEMP shows ERR, the room shakes apart
+  //   5.2  MELTDOWN: a toxic green-white flash
+  //   5.2  a glowing green mushroom cloud rises, blue glow at the base,
+  //        green lightning inside, radioactive fallout drifting down
+  // =====================================================================
+  SCENES.nuclear_meltdown = () => {
+    const T_CORE = 2.4, T_CRACK = 4.2, T_BLAST = 5.2;
+    let W, H, cx, ground, M, diag;
+    let rods = [], cap = [], stem = [], fallout = [], noise = [];
+    const puffCache = {};
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; ground = height * 0.72; M = Math.min(width, height); diag = Math.hypot(width, height); }
+
+    // Pre-rendered soft puff per color (cheap to draw many)
+    function puff(c, x, y, r, col, a) {
+      let img = puffCache[col];
+      if (!img) {
+        img = document.createElement('canvas');
+        img.width = img.height = 64;
+        const g = img.getContext('2d');
+        const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0, `rgba(${col},1)`);
+        gr.addColorStop(0.35, `rgba(${col},0.35)`);
+        gr.addColorStop(1, `rgba(${col},0)`);
+        g.fillStyle = gr;
+        g.fillRect(0, 0, 64, 64);
+        puffCache[col] = img;
+      }
+      c.globalAlpha = a;
+      c.drawImage(img, x - r, y - r, r * 2, r * 2);
+    }
+
+    // Toxic color cooling over time: white-green -> acid green -> dark olive
+    function toxic(cool, hot) {
+      const k = Math.round(clamp(cool - hot * 0.35, 0, 1) * 16) / 16;
+      return `${Math.round(200 - k * 150)},${Math.round(255 - k * 120)},${Math.round(170 - k * 140)}`;
+    }
+
+    function radSign(c, x, y, r, rot, col, a) {
+      c.globalAlpha = a;
+      c.fillStyle = col;
+      for (let i = 0; i < 3; i++) {
+        const a0 = rot + i * (Math.PI * 2 / 3) - Math.PI / 6;
+        c.beginPath();
+        c.arc(x, y, r, a0, a0 + Math.PI / 3);
+        c.arc(x, y, r * 0.3, a0 + Math.PI / 3, a0, true);
+        c.closePath();
+        c.fill();
+      }
+      c.beginPath();
+      c.arc(x, y, r * 0.18, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    return {
+      flashAt: T_BLAST,
+      flashColor: '#d8ffb8',
+      textAt: 8.6,
+      autoCloseAt: 24,
+
+      init(width, height) {
+        layout(width, height);
+        rods = [];
+        for (let i = 0; i < 12; i++) rods.push({ a: i / 12 * Math.PI * 2, bend: (Math.random() - 0.5) * 0.5, crackAt: T_CRACK + Math.random() * 0.8 });
+        cap = [];
+        for (let i = 0; i < 40; i++) cap.push({ th: Math.random() * 6.28, ph: Math.random() * 6.28, u: Math.random(), s: Math.random(), sp: 0.15 + Math.random() * 0.25 });
+        stem = [];
+        for (let i = 0; i < 36; i++) stem.push({ v: Math.random(), ph: Math.random() * 6.28, s: Math.random() });
+        fallout = [];
+        for (let i = 0; i < 160; i++) fallout.push({ x: Math.random(), y: Math.random() * -1, v: 25 + Math.random() * 45, s: 1 + Math.random() * 2, p: Math.random() * 6.28 });
+        noise = [];
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        const bd = t - T_BLAST;
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.save();
+
+        if (bd < 0) {
+          // ================= Before the blast: control room alarm =================
+          c.fillStyle = '#020604';
+          c.fillRect(0, 0, width, height);
+          const heat = prog(t, 0.3, T_CRACK + 0.8);
+          const crack = prog(t, T_CRACK, T_BLAST);
+          const shake = heat * 3 + crack * 10;
+          c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+
+          // Red alarm pulses at the edges
+          const beat = Math.max(0, Math.sin(t * (5 + heat * 8)));
+          const vg = c.createRadialGradient(cx, height / 2, height * 0.22, cx, height / 2, height * 0.75);
+          vg.addColorStop(0, 'rgba(255,0,0,0)');
+          vg.addColorStop(1, `rgba(255,20,20,${0.12 + beat * (0.35 + heat * 0.3)})`);
+          c.fillStyle = vg;
+          c.fillRect(0, 0, width, height);
+
+          c.globalCompositeOperation = 'lighter';
+          // Geiger-counter static, more of it as the core heats
+          c.fillStyle = '#d6ffd0';
+          for (let i = 0; i < 40 + heat * 300; i++) {
+            c.globalAlpha = Math.random() * 0.6;
+            c.fillRect(Math.random() * width, Math.random() * height, 1.5, 1.5);
+          }
+
+          const sy = height * 0.33;
+          if (t < T_CORE + 0.6) {
+            // Green radiation sign
+            const v = prog(t, 0.2, 0.8) * (1 - prog(t, T_CORE, T_CORE + 0.6));
+            glow(c, cx, sy, M * 0.35, '80,255,90', 0.3 * v * (0.6 + beat * 0.4));
+            c.globalCompositeOperation = 'source-over';
+            radSign(c, cx, sy, M * 0.16, t * 0.9, '#7dff5a', v);
+            c.globalCompositeOperation = 'lighter';
+          } else {
+            // ---- Reactor core: a ring of fuel rods seen from above ----
+            const v = prog(t, T_CORE, T_CORE + 0.6);
+            const hot = prog(t, T_CORE, T_BLAST);
+            const rr = M * 0.22;
+            glow(c, cx, sy, rr * 1.9, hot < 0.6 ? '60,255,110' : '220,255,200', (0.35 + hot * 0.5) * v);
+            // Blue Cherenkov glow in the middle
+            glow(c, cx, sy, rr * 0.9, '80,160,255', 0.5 * v);
+            for (const rod of rods) {
+              const broken = t >= rod.crackAt;
+              const a = rod.a + (broken ? rod.bend * prog(t, rod.crackAt, rod.crackAt + 0.4) : 0);
+              const x = cx + Math.cos(a) * rr, y = sy + Math.sin(a) * rr;
+              const col = hot < 0.4 ? '120,255,140' : hot < 0.75 ? '200,255,170' : '255,255,235';
+              glow(c, x, y, 26 + hot * 26, col, 0.8 * v);
+              c.globalAlpha = v;
+              c.fillStyle = `rgb(${col})`;
+              c.fillRect(x - 6, y - 6, 12, 12);
+              if (broken) {
+                // Crack: a jagged white line from the rod toward the center
+                c.strokeStyle = '#ffffff';
+                c.lineWidth = 1.5;
+                c.beginPath();
+                c.moveTo(x, y);
+                for (let k = 1; k <= 4; k++) c.lineTo(x + (cx - x) * k / 5 + (Math.random() - 0.5) * 12, y + (sy - y) * k / 5 + (Math.random() - 0.5) * 12);
+                c.stroke();
+              }
+            }
+          }
+
+          // Readout: CORE TEMP climbing, then ERR
+          const temp = Math.floor(300 + Math.pow(heat, 2.2) * 9700);
+          const err = t > T_CRACK + 0.3;
+          c.globalCompositeOperation = 'source-over';
+          c.font = 'bold 15px monospace';
+          c.textAlign = 'center';
+          c.globalAlpha = 0.95;
+          c.fillStyle = heat > 0.6 ? '#ff4040' : '#9dff8a';
+          c.fillText('CORE TEMP', cx, height * 0.6);
+          c.font = 'bold 34px monospace';
+          if (err) {
+            if (Math.sin(t * 30) > -0.2) { c.fillStyle = '#ff3030'; c.fillText('ERR', cx + (Math.random() - 0.5) * 8, height * 0.6 + 40); }
+          } else {
+            c.fillText(`${temp.toLocaleString('en-US')}°C`, cx, height * 0.6 + 40);
+          }
+          if (heat > 0.5) {
+            c.font = 'bold 13px monospace';
+            c.fillStyle = '#ff6060';
+            c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 12);
+            c.fillText('!! CRITICAL !!', cx, height * 0.6 + 72);
+          }
+          c.textAlign = 'start';
+        } else {
+          // ================= Meltdown =================
+          const shake = 16 * Math.max(0, 1 - bd / 1.8) + 1.5;
+          c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+
+          // Poisoned sky
+          const glowSky = 1 - prog(bd, 0, 4) * 0.6;
+          const sky = c.createLinearGradient(0, 0, 0, ground);
+          sky.addColorStop(0, '#020a04');
+          sky.addColorStop(0.55, `rgb(${Math.round(20 * glowSky)},${Math.round(70 * glowSky)},${Math.round(25 * glowSky)})`);
+          sky.addColorStop(1, `rgb(${Math.round(110 * glowSky)},${Math.round(220 * glowSky)},${Math.round(90 * glowSky)})`);
+          c.fillStyle = sky;
+          c.fillRect(-20, -20, width + 40, ground + 20);
+
+          c.globalCompositeOperation = 'lighter';
+          const rise = ease.outCubic(prog(bd, 0, 3));
+          const capY = ground - (ground - height * 0.27) * rise;
+          const capRx = width * (0.12 + 0.24 * rise);
+          const capRy = capRx * 0.5;
+          const cool = prog(bd, 0.6, 4.5);
+
+          // Stem
+          for (const p of stem) {
+            p.v = (p.v + dt * 0.3) % 1;
+            const y = ground - (ground - capY) * p.v;
+            const x = cx + Math.sin(p.v * 9 + p.ph + t) * width * 0.015;
+            puff(c, x, y, width * (0.17 - 0.05 * p.v) * (0.75 + 0.25 * p.s) * Math.min(1, rise * 2), toxic(cool, 0.2), 0.5);
+          }
+          // Cap: rolling toxic cloud
+          for (const p of cap) {
+            p.ph += dt * (1.2 + p.sp);
+            p.th += dt * p.sp * 0.3;
+            const x = cx + Math.cos(p.th) * capRx * (0.45 + 0.55 * p.u);
+            const y = capY + Math.sin(p.th) * capRy * 0.35 + Math.sin(p.ph) * capRy * 0.5;
+            puff(c, x, y, capRx * (0.3 + 0.22 * p.s), toxic(cool, 1 - p.u), 0.6);
+          }
+          glow(c, cx, capY, capRx * 0.8, '230,255,200', 0.5 * (1 - cool * 0.6));
+          // Green lightning inside the cloud
+          if (Math.random() < 0.35) {
+            c.strokeStyle = '#e8ffd0';
+            c.lineWidth = 1.5;
+            c.globalAlpha = 0.8;
+            const a = Math.random() * Math.PI * 2;
+            c.beginPath();
+            c.moveTo(cx + Math.cos(a) * capRx * 0.2, capY);
+            for (let k = 1; k <= 5; k++) c.lineTo(cx + Math.cos(a) * capRx * 0.2 * (1 + k * 0.6) + (Math.random() - 0.5) * 20, capY + Math.sin(a) * capRy * 0.2 * k + (Math.random() - 0.5) * 14);
+            c.stroke();
+          }
+          // Blinding fireball + blue Cherenkov ring at the base
+          const fb = 1 - prog(bd, 0, 1.5);
+          if (fb > 0) glow(c, cx, ground - 10, width * 0.5 * (0.5 + (1 - fb)), '230,255,210', fb);
+          glow(c, cx, ground, width * 0.35, '80,160,255', 0.35 * rise);
+          // Shockwave
+          const sw = prog(bd, 0, 1.8);
+          if (sw < 1) {
+            c.globalAlpha = (1 - sw) * 0.9;
+            c.strokeStyle = '#e8ffd0';
+            c.lineWidth = 3 * (1 - sw) + 0.5;
+            c.beginPath();
+            c.ellipse(cx, ground, sw * width * 1.3, sw * width * 0.18, 0, 0, Math.PI * 2);
+            c.stroke();
+            c.globalAlpha = (1 - sw) * 0.4;
+            c.beginPath();
+            c.arc(cx, ground, sw * diag * 0.9, 0, Math.PI * 2);
+            c.stroke();
+          }
+
+          // Ground
+          c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = 1;
+          c.fillStyle = '#030603';
+          c.fillRect(-20, ground, width + 40, height - ground + 20);
+          c.globalCompositeOperation = 'lighter';
+          c.fillStyle = `rgba(140,255,110,${0.5 * glowSky})`;
+          c.fillRect(-20, ground, width + 40, 2);
+
+          // Radioactive fallout drifting down
+          const fv = prog(bd, 1, 2.5);
+          for (const f of fallout) {
+            f.y += f.v * dt / height;
+            if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+            c.globalAlpha = fv * (0.5 + 0.4 * Math.sin(t * 5 + f.p));
+            c.fillStyle = f.p < 2 ? '#e8ffc8' : '#7dff5a';
+            c.fillRect(f.x * width + Math.sin(t + f.p) * 10, f.y * height, f.s, f.s);
+          }
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
   return { setup, has, play, tap, get active() { return running; } };
 })();

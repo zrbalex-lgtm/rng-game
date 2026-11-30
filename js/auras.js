@@ -73,6 +73,8 @@ const AURAS = [
   // Mutations (see MUTATION_ODDS)
   { id: 'virtual_error',   name: 'Virtual: Error',   chance: 240000 * MUTATION_ODDS, tier: 'phenomenal', mutationOf: 'virtual' },
   { id: 'bounded_unbound', name: 'Bounded: Unbound', chance: 100000 * MUTATION_ODDS, tier: 'phenomenal', mutationOf: 'bounded' },
+  { id: 'hollowpurple_overload', name: 'Hollow Purple: Overload', chance: 1000000 * MUTATION_ODDS, tier: 'transcendent', mutationOf: 'hollowpurple' },
+  { id: 'nuclear_meltdown', name: 'Nuclear: Meltdown', chance: 48000 * MUTATION_ODDS, tier: 'cosmic', mutationOf: 'nuclear' },
 
   // Event-only: can drop only during a Glitch event (see events.js)
   { id: 'glitch',       name: 'Glitch',        chance: 404404404, tier: 'glitched', event: 'glitch' }
