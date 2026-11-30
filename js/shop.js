@@ -13,8 +13,8 @@ const DEAL_RARITIES = ['rare', 'epic', 'legendary', 'mythic'];
 
 // Odds (in %) of each deal rarity
 const DEAL_ODDS = {
-  free: { rare: 62, epic: 27, legendary: 9, mythic: 2 },
-  vip:  { rare: 0,  epic: 55, legendary: 33, mythic: 12 }
+  free: { rare: 76, epic: 19.5, legendary: 4, mythic: 0.5 },
+  vip:  { rare: 0,  epic: 45,   legendary: 37, mythic: 18 }
 };
 
 // Coins you get just for revealing a deal [min, max]
