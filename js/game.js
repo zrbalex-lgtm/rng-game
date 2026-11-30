@@ -87,6 +87,7 @@ const Game = (() => {
     data.chests = 0;
     data.rewards = {};
     data.chestRun = null;
+    data.shop = null;
     persist();
   }
 

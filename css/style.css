@@ -115,7 +115,7 @@ body {
 .hint { color: var(--muted); font-size: 12px; text-align: center; margin-top: auto; }
 
 /* ===== Game screen ===== */
-.topbar { display: flex; align-items: center; gap: 12px; }
+.topbar { display: flex; align-items: center; gap: 8px; }
 .player { flex: 1; min-width: 0; text-align: center; }
 .player-name { font-weight: 800; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player-stats { color: var(--muted); font-size: 13px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -406,6 +406,84 @@ body {
   0% { opacity: 0; }
   15% { opacity: 1; }
   100% { opacity: 0; }
+}
+
+/* ===== Shop ===== */
+.shop-body { overflow-y: auto; padding-bottom: 4px; }
+.shop-coins { color: #ffd36b; font-weight: 800; font-size: 14px; }
+.shop-timer { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.vip-title { color: #ffd36b; }
+.deal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.deal-tile {
+  position: relative;
+  min-height: 178px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--c);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  text-align: center;
+  overflow: hidden;
+}
+.deal-tile.mystery {
+  cursor: pointer;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c) 28%, transparent), var(--panel2) 70%);
+  box-shadow: 0 0 18px -6px var(--c);
+  animation: deal-glow 2.4s ease-in-out infinite;
+}
+.deal-tile.mystery:active { transform: scale(0.96); }
+.deal-tile.locked { opacity: 0.55; border-top-color: var(--line); }
+.deal-tile.bought { opacity: 0.6; }
+.deal-tile.flip { animation: deal-flip 0.5s ease-out; }
+.deal-rarity { font-size: 11px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; color: var(--c); }
+.deal-tile.locked .deal-rarity { color: #ffd36b; }
+.deal-q { font-size: 44px; font-weight: 900; color: var(--c); text-shadow: 0 0 16px var(--c); line-height: 1; }
+.deal-tile.locked .deal-q { font-size: 28px; text-shadow: none; }
+.deal-tap { font-size: 11px; color: var(--muted); }
+.deal-pot { font-size: 13px; font-weight: 800; line-height: 1.2; }
+.deal-qty { font-size: 18px; font-weight: 900; }
+.deal-off {
+  font-size: 11px;
+  font-weight: 900;
+  color: #10131f;
+  background: #6ee7a8;
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+.deal-price { font-size: 12px; font-weight: 800; color: #ffd36b; line-height: 1.25; }
+.deal-price s { color: var(--muted); font-weight: 600; font-size: 11px; }
+.deal-buy { width: 100%; padding: 7px 4px; font-size: 13px; }
+.deal-done { font-size: 13px; font-weight: 800; color: #6ee7a8; }
+.deal-coins {
+  position: absolute;
+  left: 0; right: 0; top: 40%;
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffd36b;
+  text-shadow: 0 0 10px rgba(255, 211, 107, 0.8);
+  pointer-events: none;
+  animation: deal-coins 1.4s ease-out forwards;
+}
+.vip-bar { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.vip-btn { width: 100%; }
+.vip-note { font-size: 12px; color: var(--muted); text-align: center; }
+@keyframes deal-flip {
+  0% { transform: perspective(500px) rotateY(90deg); }
+  100% { transform: perspective(500px) rotateY(0); }
+}
+@keyframes deal-coins {
+  0% { opacity: 0; transform: translateY(10px) scale(0.8); }
+  20% { opacity: 1; transform: translateY(0) scale(1.15); }
+  100% { opacity: 0; transform: translateY(-40px) scale(1); }
+}
+@keyframes deal-glow {
+  0%, 100% { box-shadow: 0 0 14px -6px var(--c); }
+  50% { box-shadow: 0 0 24px -4px var(--c); }
 }
 
 /* ===== Potions ===== */

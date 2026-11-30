@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d17">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Aura RNG</title>
-  <link rel="stylesheet" href="css/style.css?v=16">
+  <link rel="stylesheet" href="css/style.css?v=17">
 </head>
 <body>
 
@@ -33,6 +33,7 @@
         </div>
         <div class="player-coins"><b id="coin-count">0</b> coins</div>
       </div>
+      <button id="btn-shop" class="icon-btn gift" aria-label="Shop">&#128722;<span class="badge"></span></button>
       <button id="btn-rewards" class="icon-btn gift" aria-label="Rewards">&#127873;<span class="badge"></span></button>
       <button id="btn-dev" class="icon-btn dev" aria-label="Test panel">&#129514;</button>
     </header>
@@ -95,6 +96,25 @@
     </div>
   </div>
 
+  <!-- ===== Shop modal ===== -->
+  <div id="modal-shop" class="modal" aria-hidden="true">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2>Shop</h2>
+        <span id="shop-coins" class="shop-coins"></span>
+        <button class="icon-btn" data-close aria-label="Close">&#10005;</button>
+      </div>
+      <div class="shop-body">
+        <div id="shop-timer" class="shop-timer"></div>
+        <div class="reward-section">Deals</div>
+        <div id="shop-free" class="deal-grid"></div>
+        <div class="reward-section vip-title">VIP deals</div>
+        <div id="shop-vip" class="deal-grid"></div>
+        <div id="shop-vip-bar" class="vip-bar"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== Crate / chest opening screen ===== -->
   <div id="loot" class="loot-overlay" aria-hidden="true">
     <div class="loot-card">
@@ -134,6 +154,17 @@
         <div class="dev-row">
           <select id="dev-chest"></select>
           <button class="btn small primary" data-dev="rw-chest">Try chest</button>
+        </div>
+
+        <div class="dev-label">Shop</div>
+        <div class="dev-row wrap">
+          <button class="btn small secondary" data-dev="shop-restock">Restock shop</button>
+          <button class="btn small secondary" data-dev="shop-vip">Unlock VIP free</button>
+          <button class="btn small secondary" data-dev="shop-million">+1M coins</button>
+        </div>
+        <div class="dev-row">
+          <select id="dev-deal-rarity"></select>
+          <button class="btn small primary" data-dev="shop-fill">Fill shop</button>
         </div>
 
         <label class="dev-label" for="dev-potion">Potions</label>
@@ -191,16 +222,18 @@
   </div>
 
   <!-- ?v=N forces browsers to load fresh files after an update: bump N on every release. -->
-  <!-- Load order matters: data -> storage -> rng -> pity -> potions -> rewards -> game core -> cutscenes -> ui -> rewards ui -->
-  <script src="js/auras.js?v=16"></script>
-  <script src="js/storage.js?v=16"></script>
-  <script src="js/rng.js?v=16"></script>
-  <script src="js/pity.js?v=16"></script>
-  <script src="js/potions.js?v=16"></script>
-  <script src="js/rewards.js?v=16"></script>
-  <script src="js/game.js?v=16"></script>
-  <script src="js/cutscenes.js?v=16"></script>
-  <script src="js/ui.js?v=16"></script>
-  <script src="js/rewards-ui.js?v=16"></script>
+  <!-- Load order matters: data -> storage -> rng -> pity -> potions -> rewards -> shop -> game core -> cutscenes -> ui -> rewards ui -> shop ui -->
+  <script src="js/auras.js?v=17"></script>
+  <script src="js/storage.js?v=17"></script>
+  <script src="js/rng.js?v=17"></script>
+  <script src="js/pity.js?v=17"></script>
+  <script src="js/potions.js?v=17"></script>
+  <script src="js/rewards.js?v=17"></script>
+  <script src="js/shop.js?v=17"></script>
+  <script src="js/game.js?v=17"></script>
+  <script src="js/cutscenes.js?v=17"></script>
+  <script src="js/ui.js?v=17"></script>
+  <script src="js/rewards-ui.js?v=17"></script>
+  <script src="js/shop-ui.js?v=17"></script>
 </body>
 </html>
