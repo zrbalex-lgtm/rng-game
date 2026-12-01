@@ -6403,5 +6403,317 @@ const Cutscene = (() => {
     };
   };
 
+  // =====================================================================
+  // Scene: Velocity (1 in 7,120,780, ~10.5 s) - pure speed
+  //   0.3  a speedometer appears, the needle starts climbing
+  //   2.2  MACH 1: sonic boom - a white vapor cone and a shock ring
+  //   2.2  speed lines stream past, faster and faster, km/s...
+  //   4.0  the needle snaps past the end, the gauge cracks and shatters
+  //   4.2  light speed: stars stretch into streaks, blue ahead, red behind - 0.9c, 0.99c...
+  //   6.6  c reached: white-out
+  //   6.9  beyond light: the streaks flow BACKWARDS, a clock spins backwards
+  //   8.7  one blazing streak of light carves a giant V across the screen
+  // =====================================================================
+  SCENES.velocity = () => {
+    const T_BOOM = 2.2, T_BREAK = 4.0, T_LIGHT = 4.2, T_C = 6.6, T_BACK = 6.9, T_V = 8.7;
+    let W, H, cx, cy, M, diag;
+    let lines = [], stars = [], shards = [], sparks = [];
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; cy = height * 0.42; M = Math.min(width, height); diag = Math.hypot(width, height); }
+
+    // Speed readout for the gauge, plus needle position 0..1 (can go past 1)
+    function reading(t) {
+      if (t < 1.0) return ['0 km/h', 0];
+      if (t < T_BOOM) { const k = ease.inQuad(prog(t, 1.0, T_BOOM)); return [`${Math.round(k * 1235).toLocaleString('en-US')} km/h`, k * 0.3]; }
+      if (t < 3.2) { const k = prog(t, T_BOOM, 3.2); return [`MACH ${(1 + k * k * 29).toFixed(1)}`, 0.3 + k * 0.35]; }
+      const k = prog(t, 3.2, T_BREAK);
+      return [`${Math.round(10 + k * k * 290)} km/s`, 0.65 + k * 0.6];
+    }
+
+    function lightReading(t) {
+      const k = prog(t, T_LIGHT, T_C);
+      const nines = Math.floor(k * 6);
+      if (k < 0.15) return `${(0.5 + k * 2.6).toFixed(2)}c`;
+      return `0.${'9'.repeat(Math.max(1, nines))}c`;
+    }
+
+    function spawnLine(l) {
+      l.a = Math.random() * Math.PI * 2;
+      l.r = M * (0.15 + Math.random() * 0.2);
+      l.v = 0.8 + Math.random() * 1.2;
+    }
+
+    function spawnStar(s, inward) {
+      s.a = Math.random() * Math.PI * 2;
+      s.r = inward ? diag * (0.6 + Math.random() * 0.2) : 2 + Math.random() * 40;
+      s.v = 0.6 + Math.random() * 1.4;
+    }
+
+    return {
+      flashAt: T_C,
+      flashColor: '#ffffff',
+      textAt: 10.0,
+      autoCloseAt: 26,
+
+      init(width, height) {
+        layout(width, height);
+        lines = [];
+        for (let i = 0; i < 160; i++) { const l = {}; spawnLine(l); l.r += Math.random() * diag * 0.5; lines.push(l); }
+        stars = [];
+        for (let i = 0; i < 400; i++) { const s = {}; spawnStar(s, false); s.r += Math.random() * diag * 0.5; stars.push(s); }
+        shards = []; sparks = [];
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = t >= T_LIGHT ? 'rgba(0,0,6,0.45)' : '#04050a';
+        c.fillRect(0, 0, width, height);
+        c.save();
+
+        // Shake: buzzing with speed, hits on the boom, the break and light speed
+        let shake = prog(t, 1.5, T_BREAK) * 4;
+        [[T_BOOM, 14], [T_BREAK, 12], [T_C, 10], [T_V, 8]].forEach(([k, a]) => { const d = t - k; if (d >= 0 && d < 0.5) shake = Math.max(shake, a * (1 - d / 0.5)); });
+        if (t > T_LIGHT && t < T_C) shake = Math.max(shake, 3 + prog(t, T_LIGHT, T_C) * 5);
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+        c.globalCompositeOperation = 'lighter';
+
+        // ---- Speed lines (from the sonic boom until light speed) ----
+        const sl = prog(t, T_BOOM - 0.2, T_BREAK) * (1 - prog(t, T_LIGHT, T_LIGHT + 0.6));
+        if (sl > 0) {
+          const speed = 400 + prog(t, T_BOOM, T_BREAK) * 2200;
+          c.strokeStyle = '#ffffff';
+          c.lineWidth = 1.5;
+          for (const l of lines) {
+            l.r += speed * l.v * dt;
+            if (l.r > diag * 0.7) spawnLine(l);
+            const len = 30 + prog(t, T_BOOM, T_BREAK) * 160 * l.v;
+            c.globalAlpha = sl * Math.min(1, (l.r - M * 0.15) / 80) * 0.7;
+            c.beginPath();
+            c.moveTo(cx + Math.cos(l.a) * l.r, cy + Math.sin(l.a) * l.r);
+            c.lineTo(cx + Math.cos(l.a) * (l.r + len), cy + Math.sin(l.a) * (l.r + len));
+            c.stroke();
+          }
+        }
+
+        // ---- Sonic boom: vapor cone + shock ring ----
+        const bd = t - T_BOOM;
+        if (bd >= 0 && bd < 1.2) {
+          const k = bd / 1.2;
+          glow(c, cx, cy, M * (0.3 + k * 0.6), '230,240,255', 0.8 * (1 - k));
+          c.globalAlpha = (1 - k) * 0.9;
+          c.strokeStyle = '#ffffff';
+          c.lineWidth = 6 * (1 - k) + 1;
+          c.beginPath();
+          c.ellipse(cx, cy, M * 0.25 + k * diag * 0.7, (M * 0.25 + k * diag * 0.7) * 0.75, 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+
+        // ---- The speedometer ----
+        if (t < T_BREAK + 0.05) {
+          const vis = prog(t, 0.2, 0.7);
+          const R = M * 0.3;
+          const a0 = Math.PI * 0.75, sweep = Math.PI * 1.5;
+          const [txt, needle] = reading(t);
+          c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = vis;
+          c.fillStyle = 'rgba(12,14,24,0.92)';
+          c.beginPath();
+          c.arc(cx, cy, R * 1.12, 0, Math.PI * 2);
+          c.fill();
+          c.globalCompositeOperation = 'lighter';
+          // Colored scale: green -> yellow -> red
+          for (let i = 0; i < 60; i++) {
+            const f = i / 60, a = a0 + f * sweep;
+            c.strokeStyle = f < 0.5 ? '#6ee7a8' : f < 0.8 ? '#ffd36b' : '#ff4d6d';
+            c.lineWidth = i % 5 === 0 ? 3 : 1.5;
+            c.globalAlpha = vis * (f <= needle ? 1 : 0.35);
+            const inner = R * (i % 5 === 0 ? 0.82 : 0.88);
+            c.beginPath();
+            c.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+            c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+            c.stroke();
+          }
+          // Needle (shakes near the top)
+          const na = a0 + Math.min(needle, 1.08) * sweep + (needle > 0.8 ? (Math.random() - 0.5) * 0.06 : 0);
+          c.globalAlpha = vis;
+          c.strokeStyle = '#ff3b3b';
+          c.lineWidth = 3;
+          c.beginPath();
+          c.moveTo(cx, cy);
+          c.lineTo(cx + Math.cos(na) * R * 0.9, cy + Math.sin(na) * R * 0.9);
+          c.stroke();
+          glow(c, cx + Math.cos(na) * R * 0.9, cy + Math.sin(na) * R * 0.9, 14, '255,80,80', vis);
+          c.fillStyle = '#ffffff';
+          c.beginPath();
+          c.arc(cx, cy, 6, 0, Math.PI * 2);
+          c.fill();
+          // Readout
+          c.globalCompositeOperation = 'source-over';
+          c.font = 'bold 22px monospace';
+          c.textAlign = 'center';
+          c.fillStyle = needle > 0.8 ? '#ff6b6b' : '#e8ecf5';
+          c.fillText(txt, cx, cy + R * 0.55);
+          c.textAlign = 'start';
+          c.globalCompositeOperation = 'lighter';
+        }
+
+        // ---- Gauge shatters ----
+        if (t >= T_BREAK && !shards.length) {
+          for (let i = 0; i < 60; i++) {
+            const a = Math.random() * Math.PI * 2, v = 200 + Math.random() * 600;
+            shards.push({ x: cx + Math.cos(a) * M * 0.2 * Math.random(), y: cy + Math.sin(a) * M * 0.2 * Math.random(), vx: Math.cos(a) * v, vy: Math.sin(a) * v, s: 3 + Math.random() * 9, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12 });
+          }
+        }
+        if (shards.length && t < T_BREAK + 1.5) {
+          c.strokeStyle = '#cfe0ff';
+          c.lineWidth = 1.5;
+          for (const s of shards) {
+            s.x += s.vx * dt; s.y += s.vy * dt; s.rot += s.vr * dt;
+            c.globalAlpha = Math.max(0, 1 - (t - T_BREAK) / 1.5);
+            c.beginPath();
+            c.moveTo(s.x + Math.cos(s.rot) * s.s, s.y + Math.sin(s.rot) * s.s);
+            c.lineTo(s.x + Math.cos(s.rot + 2.3) * s.s, s.y + Math.sin(s.rot + 2.3) * s.s);
+            c.lineTo(s.x + Math.cos(s.rot + 4.2) * s.s * 0.6, s.y + Math.sin(s.rot + 4.2) * s.s * 0.6);
+            c.closePath();
+            c.stroke();
+          }
+        }
+
+        // ---- Light speed: stretched stars, blue ahead and red behind; then backwards ----
+        if (t >= T_LIGHT && t < T_V + 1.2) {
+          const back = t >= T_BACK;
+          const k = back ? 1 : prog(t, T_LIGHT, T_C);
+          const fade = 1 - prog(t, T_V - 0.3, T_V + 1.2) * 0.8;
+          c.lineWidth = 1.6;
+          for (const s of stars) {
+            const v = (300 + k * 2600) * s.v * (s.r / (diag * 0.2) + 0.3);
+            if (back) {
+              s.r -= v * dt * 0.7;
+              if (s.r < 3) spawnStar(s, true);
+            } else {
+              s.r += v * dt;
+              if (s.r > diag * 0.75) spawnStar(s, false);
+            }
+            const len = s.r * (0.05 + k * 0.6);
+            const r0 = back ? s.r : Math.max(0, s.r - len), r1 = back ? s.r + len * 0.6 : s.r;
+            // Doppler: inner (ahead) blue, outer (behind) red; backwards flips it
+            const edge = Math.min(1, s.r / (diag * 0.45));
+            const col = back ? (edge < 0.5 ? '#ff9a6b' : '#c9a0ff') : (edge < 0.35 ? '#9fd0ff' : edge < 0.7 ? '#ffffff' : '#ff8a8a');
+            c.globalAlpha = fade * Math.min(1, s.r / 40) * 0.85;
+            c.strokeStyle = col;
+            c.beginPath();
+            c.moveTo(cx + Math.cos(s.a) * r0, cy + Math.sin(s.a) * r0);
+            c.lineTo(cx + Math.cos(s.a) * r1, cy + Math.sin(s.a) * r1);
+            c.stroke();
+          }
+          c.globalAlpha = 1;
+          if (!back) glow(c, cx, cy, M * (0.1 + k * 0.25), '150,200,255', 0.5 + k * 0.4);
+
+          // Readout while approaching c
+          if (t < T_C) {
+            c.globalCompositeOperation = 'source-over';
+            // Opaque plate so the fading trails don't ghost the changing digits
+            c.globalAlpha = 1;
+            c.fillStyle = '#04050a';
+            c.fillRect(cx - 90, height * 0.78 - 26, 180, 36);
+            c.font = 'bold 26px monospace';
+            c.textAlign = 'center';
+            c.fillStyle = '#e8f2ff';
+            c.globalAlpha = 0.9;
+            c.fillText(lightReading(t), cx, height * 0.78);
+            c.textAlign = 'start';
+            c.globalCompositeOperation = 'lighter';
+          }
+
+          // Beyond light: a clock spinning backwards, Cherenkov-blue glow
+          if (back) {
+            const cv = prog(t, T_BACK, T_BACK + 0.5) * fade;
+            const R = M * 0.34;
+            glow(c, cx, cy, R * 1.6, '60,120,255', 0.35 * cv);
+            c.strokeStyle = '#9fc4ff';
+            c.lineWidth = 2;
+            c.globalAlpha = 0.7 * cv;
+            c.beginPath();
+            c.arc(cx, cy, R, 0, Math.PI * 2);
+            c.stroke();
+            c.font = 'bold 16px system-ui, sans-serif';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillStyle = '#cfe0ff';
+            const spin = -(t - T_BACK) * 1.4;
+            for (let i = 1; i <= 12; i++) {
+              const a = i / 12 * Math.PI * 2 - Math.PI / 2 + spin;
+              c.fillText(String(i), cx + Math.cos(a) * R * 0.84, cy + Math.sin(a) * R * 0.84);
+            }
+            c.textAlign = 'start';
+            c.textBaseline = 'alphabetic';
+            // Hands racing backwards
+            const ah = -(t - T_BACK) * 9, am = -(t - T_BACK) * 26;
+            c.lineWidth = 4;
+            c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(ah) * R * 0.45, cy + Math.sin(ah) * R * 0.45); c.stroke();
+            c.lineWidth = 2;
+            c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(am) * R * 0.7, cy + Math.sin(am) * R * 0.7); c.stroke();
+          }
+        }
+
+        // ---- The streak that carves a V ----
+        if (t >= T_V) {
+          const pts = [[width * 0.08, height * 0.12], [cx, height * 0.6], [width * 0.92, height * 0.12]];
+          const k = ease.inOut(prog(t, T_V, T_V + 0.7));
+          // Point along the V at fraction f
+          const at = f => {
+            const seg = f < 0.5 ? 0 : 1, lf = f < 0.5 ? f * 2 : (f - 0.5) * 2;
+            const a = pts[seg], b = pts[seg + 1];
+            return [a[0] + (b[0] - a[0]) * lf, a[1] + (b[1] - a[1]) * lf];
+          };
+          const pulse = 0.85 + 0.15 * Math.sin(t * 6);
+          for (const [lw, col, al] of [[22, '120,170,255', 0.25], [9, '170,210,255', 0.6], [3, '255,255,255', 1]]) {
+            c.globalAlpha = al * pulse;
+            c.strokeStyle = `rgb(${col})`;
+            c.lineWidth = lw;
+            c.lineCap = 'round';
+            c.lineJoin = 'round';
+            c.beginPath();
+            const steps = 40;
+            for (let i = 0; i <= steps * k; i++) {
+              const [x, y] = at(i / steps);
+              if (i) c.lineTo(x, y); else c.moveTo(x, y);
+            }
+            c.stroke();
+          }
+          c.lineCap = 'butt';
+          c.lineJoin = 'miter';
+          const [hx, hy] = at(Math.min(k, 1));
+          if (k < 1) {
+            glow(c, hx, hy, 50, '255,255,255', 1);
+            for (let i = 0; i < 4; i++) sparks.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300, life: 0 });
+          } else {
+            // Light keeps racing along the finished V
+            const f = ((t - T_V - 0.7) * 0.8) % 1;
+            const [px, py] = at(f);
+            glow(c, px, py, 26, '220,235,255', 0.9);
+          }
+          glow(c, cx, height * 0.6, M * 0.4, '100,150,255', 0.25 * k);
+          c.fillStyle = '#e8f0ff';
+          for (let i = sparks.length - 1; i >= 0; i--) {
+            const s = sparks[i];
+            s.life += dt;
+            if (s.life > 0.8) { sparks.splice(i, 1); continue; }
+            s.x += s.vx * dt; s.y += s.vy * dt;
+            c.globalAlpha = 1 - s.life / 0.8;
+            c.fillRect(s.x, s.y, 2, 2);
+          }
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
   return { setup, has, play, tap, get active() { return running; } };
 })();
