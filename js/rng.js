@@ -7,12 +7,14 @@ const RNG = (() => {
   const rarest = byRarity[0];
 
   // glitch = true only during a Glitch event; event auras are skipped otherwise
-  function roll(luck = 1, glitch = false) {
+  // boost = optional { auraId: extra luck multiplier } (e.g. the Null event)
+  function roll(luck = 1, glitch = false, boost = null) {
     for (const aura of byRarity) {
       if (aura === base) break;
       if (aura.event && !(aura.event === 'glitch' && glitch)) continue;
       if (aura.mutationOf) continue; // mutations only come from mutate()
-      if (Math.random() < luck / aura.chance) return aura;
+      const l = boost && boost[aura.id] ? luck * boost[aura.id] : luck;
+      if (Math.random() < l / aura.chance) return aura;
     }
     return base;
   }

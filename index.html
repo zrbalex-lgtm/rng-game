@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d17">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Aura RNG</title>
-  <link rel="stylesheet" href="css/style.css?v=32">
+  <link rel="stylesheet" href="css/style.css?v=33">
 </head>
 <body>
 
@@ -41,6 +41,12 @@
     <div id="event-banner" class="event-banner" hidden>
       <span class="eb-title" data-text="GLITCH EVENT">GLITCH EVENT</span>
       <span id="event-time" class="eb-time"></span>
+    </div>
+    <div id="null-banner" class="event-banner null-banner" hidden>
+      <span class="nb-sign">∅</span>
+      <span class="nb-title">NULL EVENT</span>
+      <span class="nb-luck">2× luck</span>
+      <span id="null-time" class="eb-time"></span>
     </div>
 
     <main class="stage">
@@ -181,10 +187,12 @@
           <button class="btn small primary" data-dev="shop-fill">Fill shop</button>
         </div>
 
-        <div class="dev-label">Glitch event</div>
-        <div class="dev-row">
-          <button class="btn small secondary" data-dev="glitch-start">Start (10 min)</button>
-          <button class="btn small secondary" data-dev="glitch-stop">Stop</button>
+        <div class="dev-label">Events (10 min)</div>
+        <div class="dev-row tight">
+          <button class="btn small secondary" data-dev="glitch-start">Glitch ▶</button>
+          <button class="btn small secondary" data-dev="glitch-stop">Glitch ■</button>
+          <button class="btn small secondary" data-dev="null-start">Null ▶</button>
+          <button class="btn small secondary" data-dev="null-stop">Null ■</button>
         </div>
 
         <div class="dev-label">Devices</div>
@@ -250,21 +258,21 @@
 
   <!-- ?v=N forces browsers to load fresh files after an update: bump N on every release. -->
   <!-- Load order matters: data -> storage -> rng -> pity -> potions -> devices -> rewards -> shop -> events -> game core -> cutscenes -> ui -> rewards ui -> shop ui -> crafting ui -> events ui -->
-  <script src="js/auras.js?v=32"></script>
-  <script src="js/storage.js?v=32"></script>
-  <script src="js/rng.js?v=32"></script>
-  <script src="js/pity.js?v=32"></script>
-  <script src="js/potions.js?v=32"></script>
-  <script src="js/devices.js?v=32"></script>
-  <script src="js/rewards.js?v=32"></script>
-  <script src="js/shop.js?v=32"></script>
-  <script src="js/events.js?v=32"></script>
-  <script src="js/game.js?v=32"></script>
-  <script src="js/cutscenes.js?v=32"></script>
-  <script src="js/ui.js?v=32"></script>
-  <script src="js/rewards-ui.js?v=32"></script>
-  <script src="js/shop-ui.js?v=32"></script>
-  <script src="js/crafting-ui.js?v=32"></script>
-  <script src="js/events-ui.js?v=32"></script>
+  <script src="js/auras.js?v=33"></script>
+  <script src="js/storage.js?v=33"></script>
+  <script src="js/rng.js?v=33"></script>
+  <script src="js/pity.js?v=33"></script>
+  <script src="js/potions.js?v=33"></script>
+  <script src="js/devices.js?v=33"></script>
+  <script src="js/rewards.js?v=33"></script>
+  <script src="js/shop.js?v=33"></script>
+  <script src="js/events.js?v=33"></script>
+  <script src="js/game.js?v=33"></script>
+  <script src="js/cutscenes.js?v=33"></script>
+  <script src="js/ui.js?v=33"></script>
+  <script src="js/rewards-ui.js?v=33"></script>
+  <script src="js/shop-ui.js?v=33"></script>
+  <script src="js/crafting-ui.js?v=33"></script>
+  <script src="js/events-ui.js?v=33"></script>
 </body>
 </html>

@@ -457,7 +457,29 @@ body.glitching .roll-card { animation: card-glitch 3.2s steps(1) infinite; }
   97% { filter: invert(0.15); transform: translateX(2px); }
 }
 
-/* ===== Shop ===== */
+/* ===== Null event ===== */
+.null-banner {
+  background: #050506;
+  border-color: #d8dce6;
+  box-shadow: 0 0 18px -4px rgba(216, 220, 230, 0.6);
+  color: #eef0f6;
+  font-family: monospace;
+}
+.nb-sign { font-size: 18px; animation: nb-breathe 3s ease-in-out infinite; }
+.nb-luck { color: #b9b3ff; letter-spacing: 1px; font-size: 12px; }
+.null-banner .eb-time { color: #c8ccd6; }
+@keyframes nb-breathe {
+  0%, 100% { opacity: 1; text-shadow: 0 0 8px #fff; }
+  50% { opacity: 0.45; text-shadow: none; }
+}
+/* During the event the roll card slowly drains of color now and then */
+body.nulling .roll-card { animation: card-null 6s ease-in-out infinite; }
+@keyframes card-null {
+  0%, 60%, 100% { filter: none; }
+  75% { filter: grayscale(0.85) brightness(0.85); }
+}
+
+/* ===== Shop =====
 .shop-body { overflow-y: auto; padding-bottom: 4px; }
 .shop-coins { color: #ffd36b; font-weight: 800; font-size: 14px; }
 .shop-timer { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -603,6 +625,8 @@ body.glitching .roll-card { animation: card-glitch 3.2s steps(1) infinite; }
 .dev-row { display: flex; gap: 8px; }
 .dev-row > .btn.secondary { flex: 1; }
 .dev-row.wrap { flex-wrap: wrap; }
+.dev-row.tight { gap: 6px; }
+.dev-row.tight > .btn { padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .dev-row.wrap > .btn { flex: 1 1 30%; padding-left: 6px; padding-right: 6px; }
 .dev-row select {
   flex: 1;

@@ -70,3 +70,67 @@ const GlitchEvent = (() => {
 
   return { active, endsAt, luck, startTest, stopTest, hourRandom };
 })();
+
+// Null event (no DOM code here).
+// Every full hour there is a 1 in 20 chance that a Null event runs for the first 10 minutes of that hour.
+// Seeded by the hour like the Glitch event (with a different salt, so the two are independent).
+// While it runs:
+//   - all luck is doubled (shown in the banner),
+//   - Null rolls NULL_AURA_BOOST times more often in total, so its mutation Null: Nihility does too.
+
+const NULL_CHANCE = 1 / 20;            // per hour
+const NULL_DURATION = 10 * 60 * 1000;  // 10 minutes
+const NULL_LUCK = 2;                   // overall luck multiplier
+const NULL_AURA_BOOST = 10;            // total boost for the Null aura (includes NULL_LUCK)
+const NULL_SALT = 0x6e756c6c;          // "null"
+
+const NullEvent = (() => {
+  const TEST_KEY = 'auraRng.nullTest';
+
+  function naturalActive(now) {
+    const hour = Math.floor(now / HOUR);
+    return GlitchEvent.hourRandom((hour ^ NULL_SALT) >>> 0) < NULL_CHANCE && now - hour * HOUR < NULL_DURATION;
+  }
+
+  function readTest() {
+    try { return JSON.parse(localStorage.getItem(TEST_KEY)) || null; } catch (e) { return null; }
+  }
+
+  function writeTest(v) {
+    try {
+      if (v) localStorage.setItem(TEST_KEY, JSON.stringify(v));
+      else localStorage.removeItem(TEST_KEY);
+    } catch (e) {}
+  }
+
+  function active(now = Date.now()) {
+    const test = readTest();
+    if (test && now < test.until) return test.mode === 'on';
+    return naturalActive(now);
+  }
+
+  function endsAt(now = Date.now()) {
+    if (!active(now)) return 0;
+    const test = readTest();
+    if (test && test.mode === 'on' && now < test.until) return test.until;
+    return Math.floor(now / HOUR) * HOUR + NULL_DURATION;
+  }
+
+  function luck(now = Date.now()) {
+    return active(now) ? NULL_LUCK : 1;
+  }
+
+  // Extra per-aura luck on top of the overall boost (Null: 10 / 2 = ×5 more)
+  function auraBoost(now = Date.now()) {
+    return active(now) ? { null: NULL_AURA_BOOST / NULL_LUCK } : null;
+  }
+
+  function startTest() { writeTest({ mode: 'on', until: Date.now() + NULL_DURATION }); }
+
+  function stopTest() {
+    const now = Date.now();
+    writeTest({ mode: 'off', until: Math.floor(now / HOUR) * HOUR + HOUR });
+  }
+
+  return { active, endsAt, luck, auraBoost, startTest, stopTest };
+})();

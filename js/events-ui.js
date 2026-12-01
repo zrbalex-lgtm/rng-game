@@ -34,3 +34,36 @@
   setInterval(update, 1000);
   update();
 })();
+
+// Null event UI: monochrome banner with 2× luck and countdown, start/end messages, test panel controls.
+(() => {
+  if (typeof NullEvent === 'undefined' || typeof UI === 'undefined') return;
+  const $ = s => document.querySelector(s);
+  const banner = $('#null-banner');
+  const time = $('#null-time');
+  let wasActive = null;
+
+  function update() {
+    const on = NullEvent.active();
+    banner.hidden = !on;
+    document.body.classList.toggle('nulling', on);
+    if (on) {
+      const s = Math.ceil(Math.max(0, NullEvent.endsAt() - Date.now()) / 1000);
+      time.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+    if (wasActive !== null && on !== wasActive && Game.data) {
+      UI.toast(on ? '∅ A NULL EVENT has started! 2× luck, and Null is 10× more likely.' : 'The void closes. The Null event is over.', '#d8dce6');
+    }
+    wasActive = on;
+  }
+
+  $('#modal-dev').addEventListener('click', e => {
+    const btn = e.target.closest('[data-dev]');
+    if (!btn) return;
+    if (btn.dataset.dev === 'null-start') { NullEvent.startTest(); update(); }
+    else if (btn.dataset.dev === 'null-stop') { NullEvent.stopTest(); update(); }
+  });
+
+  setInterval(update, 1000);
+  update();
+})();

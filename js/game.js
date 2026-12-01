@@ -68,7 +68,10 @@ const Game = (() => {
     const luck = typeof Potions !== 'undefined' ? Potions.takeRollLuck(data, deviceLuck) : 1 + deviceLuck;
     const glitch = typeof GlitchEvent !== 'undefined' && GlitchEvent.active();
     // The Glitch event secretly multiplies luck; it is not shown anywhere
-    const base = RNG.roll(luck * (glitch ? GLITCH_LUCK : 1), glitch);
+    // The Null event doubles all luck and boosts the Null aura even more
+    const nullEv = typeof NullEvent !== 'undefined' && NullEvent.active();
+    const evLuck = (glitch ? GLITCH_LUCK : 1) * (nullEv ? NULL_LUCK : 1);
+    const base = RNG.roll(luck * evLuck, glitch, nullEv ? NullEvent.auraBoost() : null);
     const res = typeof Pity === 'undefined' ? { aura: base, pity: null } : Pity.apply(base, data);
     res.aura = RNG.mutate(res.aura);
     res.luck = luck;
