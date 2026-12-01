@@ -7671,5 +7671,373 @@ const Cutscene = (() => {
     };
   };
 
+  // =====================================================================
+  // Scene: Shadow: Monarch (mutation, 1 in 1,200,000,000, ~30 s, 3 parts)
+  // Part 1 "The System" (0-10 s)
+  //   0.0  a torch-lit stone dungeon fades in; the camera creeps forward
+  //        past pillars toward a ring of giant statues; a lone figure stands
+  //   2.0  a blue system window opens: "You have been chosen. Accept?"
+  //   4.6  YES is pressed; the window closes
+  //   5.6  the statues' eyes light up red one by one, torches gutter,
+  //        the floor cracks open around the figure
+  //   7.6  the window returns, glitching from blue to purple: "JOB CHANGE"
+  //   9.6  torches die, only purple light from the cracks remains
+  // Part 2 "Arise" (10-20 s) and Part 3 "Monarch" (20-30 s) come later.
+  // =====================================================================
+  SCENES.shadow_monarch = () => {
+    const P1 = { WIN: 2.0, YES: 4.6, CLOSE: 5.0, EYES: 5.6, JOB: 7.6, DARK: 9.6, END: 10 };
+    const BLUE = '90,200,255', PURPLE = '170,90,255';
+    const WALL_Z = 9, FIG_Z = 3.6;
+    let W, H, cx, hor, M, F;
+    let pillars = [], statues = [], cracks = [], embers = [];
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; hor = height * 0.45; M = Math.min(width, height); F = M * 0.9; }
+
+    // World -> screen. Eye height 1 above the floor; y is height above the floor.
+    function P(x, y, z) { return [cx + x * F / z, hor + (1 - y) * F / z]; }
+
+    function buildWorld() {
+      pillars = [];
+      for (let i = 0; i < 4; i++) for (const side of [-1, 1]) pillars.push({ x: side * 2.4, z: 2.2 + i * 1.7, side, ph: Math.random() * 6 });
+      // Giant seated statues along the back wall (generic blocky silhouettes)
+      statues = [[-3.6, 3.6], [-1.9, 4.3], [0, 5.6], [1.9, 4.3], [3.6, 3.6]].map(([x, h], i) => ({ x, h, eyeAt: P1.EYES + [0.3, 0.6, 1.5, 0.9, 1.2][i] }));
+      // Floor cracks: random walks on the floor around the figure
+      cracks = [];
+      for (let i = 0; i < 10; i++) {
+        let x = 0, z = FIG_Z, a = i / 10 * Math.PI * 2;
+        const pts = [[x, z]];
+        for (let k = 0; k < 14; k++) {
+          a += (Math.random() - 0.5) * 0.8;
+          x += Math.cos(a) * 0.2; z += Math.sin(a) * 0.12;
+          // Stay near the figure so no crack stretches toward the camera
+          if (z < FIG_Z - 0.5 || z > FIG_Z + 1.6) break;
+          pts.push([x, z]);
+        }
+        cracks.push({ pts, start: Math.random() * 0.3 });
+      }
+      embers = [];
+    }
+
+    // Camera creeps forward through part 1
+    function camZ(t) { return ease.outCubic(prog(t, 0, P1.END)) * 1.6; }
+
+    // Torch brightness: flickers, gutters when the eyes wake, dies at the end
+    function torch(t, ph) {
+      const flick = 0.8 + 0.2 * Math.sin(t * 11 + ph) * Math.sin(t * 7.3 + ph * 2);
+      const gutter = t > P1.EYES ? 0.55 + 0.45 * Math.abs(Math.sin(t * 23 + ph)) : 1;
+      return flick * gutter * (1 - prog(t, P1.DARK - 0.4, P1.DARK)) * prog(t, 0.2, 1.2);
+    }
+
+    function drawDungeon(c, t, dt) {
+      const cz = camZ(t);
+      const light = prog(t, 0, 1.2) * (1 - prog(t, P1.DARK - 0.4, P1.DARK) * 0.85);
+      const zWall = WALL_Z - cz;
+
+      // Back wall
+      const [wl, wt] = P(-6, 7, zWall), [wr, wb] = P(6, 0, zWall);
+      c.globalAlpha = light;
+      c.fillStyle = '#1c1924';
+      c.fillRect(wl, wt, wr - wl, wb - wt);
+      // Wall blocks
+      c.strokeStyle = 'rgba(0,0,0,0.5)';
+      c.lineWidth = 1;
+      for (let y = 0.6; y < 7; y += 0.6) {
+        const [, sy] = P(0, y, zWall);
+        c.beginPath(); c.moveTo(wl, sy); c.lineTo(wr, sy); c.stroke();
+      }
+
+      // Floor: dark stone with tile lines converging to the horizon
+      const [, fy] = P(0, 0, zWall);
+      const g = c.createLinearGradient(0, fy, 0, H);
+      g.addColorStop(0, '#0e0c12');
+      g.addColorStop(1, '#1d1922');
+      c.fillStyle = g;
+      c.fillRect(0, fy, W, H - fy);
+      c.strokeStyle = 'rgba(0,0,0,0.55)';
+      for (let x = -6; x <= 6; x++) {
+        const [x0, y0] = P(x, 0, 0.6), [x1, y1] = P(x, 0, zWall);
+        c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+      }
+      for (let z = Math.ceil(cz); z < WALL_Z; z++) {
+        const zz = z - cz;
+        if (zz < 0.6) continue;
+        const [x0, y0] = P(-6, 0, zz), [x1] = P(6, 0, zz);
+        c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y0); c.stroke();
+      }
+
+      // Statues against the back wall
+      for (const s of statues) {
+        const z = zWall - 0.3, h = s.h;
+        const q = (x, y) => P(s.x + x, y, z);
+        c.fillStyle = '#2b2633';
+        c.beginPath();
+        // Base, seated body, shoulders, head
+        const pts = [[-0.7, 0], [-0.7, 0.35], [-0.55, 0.35], [-0.55, h * 0.55], [-0.45, h * 0.78], [-0.18, h * 0.8], [-0.18, h * 0.84],
+          [-0.16, h * 0.96], [0.16, h * 0.96], [0.18, h * 0.84], [0.18, h * 0.8], [0.45, h * 0.78], [0.55, h * 0.55], [0.55, 0.35], [0.7, 0.35], [0.7, 0]];
+        pts.forEach(([x, y], i) => { const [px, py] = q(x, y); if (i) c.lineTo(px, py); else c.moveTo(px, py); });
+        c.closePath();
+        c.fill();
+        // Torch light catching the statue edges
+        c.strokeStyle = 'rgba(255,150,80,0.2)';
+        c.stroke();
+        // Eyes wake up
+        if (t >= s.eyeAt) {
+          const k = prog(t, s.eyeAt, s.eyeAt + 0.25);
+          c.globalCompositeOperation = 'lighter';
+          for (const ex of [-0.07, 0.07]) {
+            const [px, py] = q(ex, h * 0.9);
+            glow(c, px, py, (s.x === 0 ? 14 : 9) * (1 + 0.3 * Math.sin(t * 8)), '255,40,40', k);
+          }
+          c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = light;
+        }
+      }
+
+      // Floor cracks with purple light seeping out
+      if (t > P1.EYES + 0.4) {
+        const k = prog(t, P1.EYES + 0.4, P1.JOB + 1);
+        const seep = prog(t, P1.JOB, P1.END);
+        c.globalAlpha = 1;
+        c.lineCap = 'round';
+        for (const [lw, col, al] of [[5, PURPLE, 0.35 * seep], [1.5, '230,200,255', 0.5 + 0.5 * seep]]) {
+          c.strokeStyle = `rgba(${col},${al})`;
+          c.lineWidth = lw;
+          for (const cr of cracks) {
+            const local = clamp((k - cr.start) / (1 - cr.start), 0, 1);
+            const n = Math.floor((cr.pts.length - 1) * local);
+            if (n < 1) continue;
+            c.beginPath();
+            cr.pts.slice(0, n + 1).forEach(([x, z], i) => { const [px, py] = P(x, 0, z - cz); if (i) c.lineTo(px, py); else c.moveTo(px, py); });
+            c.stroke();
+          }
+        }
+        c.lineCap = 'butt';
+        if (seep > 0) {
+          c.globalCompositeOperation = 'lighter';
+          const [px, py] = P(0, 0, FIG_Z - cz);
+          glow(c, px, py, M * (0.3 + seep * 0.4), PURPLE, 0.35 * seep);
+          c.globalCompositeOperation = 'source-over';
+        }
+      }
+
+      // Pillars, far to near, each with a torch on its inner face
+      c.globalAlpha = light;
+      const sorted = pillars.filter(p => p.z - cz > 0.5).sort((a, b) => b.z - a.z);
+      for (const p of sorted) {
+        const z = p.z - cz;
+        const [x0, y0] = P(p.x - 0.35, 7, z), [x1, y1] = P(p.x + 0.35, 0, z);
+        c.fillStyle = '#1a1720';
+        c.fillRect(x0, y0, x1 - x0, y1 - y0);
+        // Inner edge highlight from the torches
+        c.fillStyle = 'rgba(255,140,60,0.08)';
+        const ex = p.side < 0 ? x1 - (x1 - x0) * 0.25 : x0;
+        c.fillRect(ex, y0, (x1 - x0) * 0.25, y1 - y0);
+        // Torch
+        const b = torch(t, p.ph);
+        if (b > 0.02) {
+          const [tx, ty] = P(p.x - p.side * 0.42, 2.2, z);
+          const s = F / z;
+          c.globalCompositeOperation = 'lighter';
+          glow(c, tx, ty, s * 1.2 * b, '255,140,60', 0.45 * b);
+          // Warm pool of light on the floor below the torch
+          const [lx, ly] = P(p.x - p.side * 0.9, 0, z);
+          glow(c, lx, ly, s * 0.9 * b, '255,120,50', 0.18 * b);
+          glow(c, tx, ty - s * 0.08, s * 0.18 * b, '255,220,150', 0.9 * b);
+          c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = light;
+          if (Math.random() < dt * 6 * b) embers.push({ x: tx, y: ty, vx: (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 40, life: 0 });
+        }
+      }
+
+      // Rising embers
+      c.globalCompositeOperation = 'lighter';
+      c.fillStyle = '#ffb070';
+      for (let i = embers.length - 1; i >= 0; i--) {
+        const e = embers[i];
+        e.life += dt;
+        if (e.life > 1.2) { embers.splice(i, 1); continue; }
+        e.x += e.vx * dt; e.y += e.vy * dt;
+        c.globalAlpha = (1 - e.life / 1.2) * 0.8;
+        c.fillRect(e.x, e.y, 1.5, 1.5);
+      }
+      c.globalCompositeOperation = 'source-over';
+
+      // The lone figure standing in the middle, back to the camera
+      const [fx, fyy] = P(0, 0, FIG_Z - cz);
+      const s = F / (FIG_Z - cz);
+      c.globalAlpha = prog(t, 0.6, 1.6);
+      c.fillStyle = '#050407';
+      c.beginPath();
+      c.ellipse(fx, fyy - s * 0.92, s * 0.07, s * 0.09, 0, 0, Math.PI * 2);   // head
+      c.fill();
+      c.beginPath();
+      c.moveTo(fx - s * 0.13, fyy - s * 0.8);
+      c.lineTo(fx + s * 0.13, fyy - s * 0.8);
+      c.lineTo(fx + s * 0.11, fyy - s * 0.42);
+      c.lineTo(fx + s * 0.08, fyy);
+      c.lineTo(fx + s * 0.02, fyy);
+      c.lineTo(fx, fyy - s * 0.38);
+      c.lineTo(fx - s * 0.02, fyy);
+      c.lineTo(fx - s * 0.08, fyy);
+      c.lineTo(fx - s * 0.11, fyy - s * 0.42);
+      c.closePath();
+      c.fill();
+      // Rim light from the cracks below
+      if (t > P1.JOB) {
+        c.strokeStyle = `rgba(${PURPLE},${0.6 * prog(t, P1.JOB, P1.END)})`;
+        c.lineWidth = 1.2;
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+
+      // Vignette
+      const v = c.createRadialGradient(cx, H * 0.5, M * 0.3, cx, H * 0.5, Math.hypot(W, H) * 0.6);
+      v.addColorStop(0, 'rgba(0,0,0,0)');
+      v.addColorStop(1, 'rgba(0,0,0,0.8)');
+      c.fillStyle = v;
+      c.fillRect(0, 0, W, H);
+    }
+
+    // Rounded holographic window. k = open amount (0..1), col = 'r,g,b'
+    function windowBox(c, k, col, lines, yes, t) {
+      const w = Math.min(W * 0.86, 340), h = 150 + (yes != null ? 44 : 0);
+      // Sits in the lower part of the screen, below the figure
+      const x = cx - w / 2, y = H * 0.76 - h / 2;
+      const hh = h * ease.outCubic(k);
+      if (hh < 2) return;
+      c.save();
+      c.beginPath();
+      c.rect(x - 4, y + (h - hh) / 2 - 4, w + 8, hh + 8);
+      c.clip();
+      c.globalAlpha = 1;
+      c.fillStyle = 'rgba(6,14,30,0.82)';
+      c.fillRect(x, y, w, h);
+      // Faint scanlines inside
+      c.fillStyle = `rgba(${col},0.05)`;
+      for (let sy = y + ((t * 40) % 4); sy < y + h; sy += 4) c.fillRect(x, sy, w, 1);
+      // Glowing border with corner brackets
+      c.strokeStyle = `rgba(${col},0.25)`;
+      c.lineWidth = 6;
+      c.strokeRect(x, y, w, h);
+      c.strokeStyle = `rgb(${col})`;
+      c.lineWidth = 1.5;
+      c.strokeRect(x, y, w, h);
+      c.lineWidth = 3;
+      const L = 16;
+      [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].forEach(([px, py, sx, sy]) => {
+        c.beginPath(); c.moveTo(px + sx * L, py); c.lineTo(px, py); c.lineTo(px, py + sy * L); c.stroke();
+      });
+      // Header
+      c.fillStyle = `rgb(${col})`;
+      c.font = 'bold 13px system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.fillText('◆  NOTIFICATION  ◆', cx, y + 26);
+      c.fillStyle = `rgba(${col},0.4)`;
+      c.fillRect(x + 20, y + 36, w - 40, 1);
+      // Body lines (typed)
+      c.font = '15px system-ui, sans-serif';
+      lines.forEach(([text, chars, bold], i) => {
+        c.font = `${bold ? 'bold ' : ''}15px system-ui, sans-serif`;
+        c.fillStyle = bold ? '#ffffff' : '#d6e6f5';
+        c.fillText(text.slice(0, chars), cx, y + 66 + i * 26);
+      });
+      // YES / NO buttons
+      if (yes != null) {
+        const bw = 86, bh = 30, by = y + h - 46;
+        [['YES', cx - bw - 10, yes], ['NO', cx + 10, 0]].forEach(([label, bx, press]) => {
+          c.fillStyle = press > 0 ? `rgba(${col},${0.25 + 0.6 * press})` : 'rgba(255,255,255,0.04)';
+          c.fillRect(bx, by, bw, bh);
+          c.strokeStyle = `rgba(${col},0.8)`;
+          c.lineWidth = 1;
+          c.strokeRect(bx, by, bw, bh);
+          c.fillStyle = '#ffffff';
+          c.font = 'bold 14px system-ui, sans-serif';
+          c.fillText(label, bx + bw / 2, by + 20);
+        });
+      }
+      c.textAlign = 'start';
+      c.restore();
+    }
+
+    // Copy horizontal strips of the canvas sideways (digital glitch)
+    function sliceGlitch(c, amount, y0, y1) {
+      const k = c.canvas.width / W;
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      for (let i = 0; i < 4; i++) {
+        const sy = (y0 + Math.random() * (y1 - y0)) * k, sh = (4 + Math.random() * 14) * k;
+        const dx = (Math.random() - 0.5) * amount * k;
+        c.drawImage(c.canvas, 0, sy, c.canvas.width, sh, dx, sy, c.canvas.width, sh);
+      }
+      c.restore();
+    }
+
+    function part1(c, t, dt) {
+      drawDungeon(c, t, dt);
+
+      // First window: chosen / accept
+      if (t >= P1.WIN && t < P1.CLOSE + 0.3) {
+        const open = prog(t, P1.WIN, P1.WIN + 0.35) * (1 - prog(t, P1.CLOSE, P1.CLOSE + 0.3));
+        const typed = s => Math.floor((t - P1.WIN - 0.4) / 0.045 - s);
+        const l1 = 'You have been chosen.', l2 = 'Will you accept?';
+        const press = t >= P1.YES ? 1 - prog(t, P1.YES + 0.15, P1.CLOSE) * 0.5 : 0;
+        windowBox(c, open, BLUE, [[l1, typed(0), true], [l2, typed(l1.length + 8), false]], press, t);
+        // A tap ripple on YES
+        if (t >= P1.YES && t < P1.YES + 0.5) {
+          const d = (t - P1.YES) / 0.5;
+          const w = Math.min(W * 0.86, 340);
+          c.globalAlpha = 1 - d;
+          c.strokeStyle = '#ffffff';
+          c.lineWidth = 2;
+          c.beginPath();
+          c.arc(cx - 53, H * 0.76 + 97 - 46 + 15, 6 + d * 30, 0, Math.PI * 2);
+          c.stroke();
+          void w;
+        }
+      }
+
+      // Second window: job change, glitching blue -> purple
+      if (t >= P1.JOB && t < P1.END) {
+        const open = prog(t, P1.JOB, P1.JOB + 0.3) * (1 - prog(t, P1.END - 0.25, P1.END));
+        const mix = prog(t, P1.JOB + 0.3, P1.JOB + 1.4);
+        // Flicker between blue and purple while it turns
+        const col = mix < 1 && Math.random() < 0.5 ? BLUE : PURPLE;
+        const dots = '.'.repeat(1 + Math.floor(t * 3) % 3);
+        const pct = Math.floor(prog(t, P1.JOB + 0.4, P1.DARK) * 100);
+        windowBox(c, open, mix > 0.05 ? col : BLUE, [['JOB CHANGE' + dots, 99, true], [`progress  ${pct}%`, 99, false], ['class: ??????', 99, false]], null, t);
+        sliceGlitch(c, 10 + prog(t, P1.JOB, P1.END) * 40, H * 0.6, H * 0.92);
+      }
+    }
+
+    return {
+      // While only part 1 exists the title shows after it; moves to ~30 s once all parts are in
+      textAt: 10.4,
+      autoCloseAt: 30,
+
+      init(width, height) {
+        layout(width, height);
+        buildWorld();
+      },
+
+      resize(width, height) { layout(width, height); },
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = '#030205';
+        c.fillRect(0, 0, width, height);
+        c.save();
+        // Rumble from the eyes waking up, building during the job change
+        let shake = t > P1.EYES ? 1.5 : 0;
+        if (t > P1.JOB) shake = 1.5 + prog(t, P1.JOB, P1.END) * 5;
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+        part1(c, Math.min(t, P1.END - 0.001), dt);
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
   return { setup, has, play, tap, get active() { return running; } };
 })();
