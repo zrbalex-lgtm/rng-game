@@ -7441,5 +7441,235 @@ const Cutscene = (() => {
     };
   };
 
+  // =====================================================================
+  // Scene: Omega (1 in 9,999,999, ~11 s) - the end of everything
+  //   0.0  a full universe: stars and galaxies; a year counter starts racing
+  //   0.5  stars burn out one by one, turning redder; galaxies fade
+  //   3.8  the last black holes evaporate in small flashes
+  //   5.6  one red star is left; the camera closes in on it
+  //   7.6  it goes out. Total darkness. "∞"
+  //   8.4  a thin line of light draws Ω in the dark
+  //   9.3  Ω ignites (flash) - and sparks of a new universe burst out of it
+  // =====================================================================
+  SCENES.omega = () => {
+    const T_HOLES = 3.8, T_LAST = 5.6, T_OUT = 7.6, T_DRAW = 8.4, T_IGNITE = 9.3;
+    const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+    let W, H, cx, cy, M;
+    let stars = [], galaxies = [], holes = [], omegaPts = [], sparks = [];
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; cy = height * 0.42; M = Math.min(width, height); }
+
+    // Ω outline as a polyline: left foot -> big arc over the top -> right foot
+    function buildOmega() {
+      const r = M * 0.2, pts = [];
+      const a0 = Math.PI * 0.68, a1 = Math.PI * 2.32;
+      const sx = cx + Math.cos(a0) * r, sy = cy + Math.sin(a0) * r;
+      const ex = cx + Math.cos(a1) * r, ey = cy + Math.sin(a1) * r;
+      const footY = cy + r * 1.22;
+      const line = (x0, y0, x1, y1, n) => { for (let i = 0; i <= n; i++) pts.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]); };
+      line(cx - r * 1.08, footY, cx - r * 0.42, footY, 8);
+      line(cx - r * 0.42, footY, sx, sy, 6);
+      for (let i = 0; i <= 60; i++) { const a = a0 + (a1 - a0) * i / 60; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+      line(ex, ey, cx + r * 0.42, footY, 6);
+      line(cx + r * 0.42, footY, cx + r * 1.08, footY, 8);
+      omegaPts = pts;
+    }
+
+    function sup(n) { return String(n).split('').map(d => SUP[+d]).join(''); }
+
+    function strokeOmega(c, k, lw, color, alpha) {
+      const n = Math.floor((omegaPts.length - 1) * k);
+      if (n < 1) return;
+      c.globalAlpha = alpha;
+      c.strokeStyle = color;
+      c.lineWidth = lw;
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      c.beginPath();
+      c.moveTo(omegaPts[0][0], omegaPts[0][1]);
+      for (let i = 1; i <= n; i++) c.lineTo(omegaPts[i][0], omegaPts[i][1]);
+      c.stroke();
+      c.lineCap = 'butt';
+      c.lineJoin = 'miter';
+    }
+
+    return {
+      flashAt: T_IGNITE,
+      flashColor: '#fff3d6',
+      textAt: 10.5,
+      autoCloseAt: 26,
+
+      init(width, height) {
+        layout(width, height);
+        stars = [];
+        for (let i = 0; i < 420; i++) {
+          // Death times spread over the first act, more of them early
+          stars.push({ x: Math.random() * width, y: Math.random() * height, s: 0.8 + Math.random() * 2, h: 190 + Math.random() * 60, die: 0.5 + Math.pow(Math.random(), 1.4) * 4.8, tw: Math.random() * 6 });
+        }
+        galaxies = [[0.22, 0.2, '170,150,255'], [0.78, 0.66, '120,200,255'], [0.3, 0.82, '255,170,210']].map(([fx, fy, col]) => ({ x: fx * width, y: fy * height, col, rot: Math.random() * 6, die: 2.4 + Math.random() * 1.2 }));
+        holes = [];
+        for (let i = 0; i < 5; i++) holes.push({ x: width * (0.15 + Math.random() * 0.7), y: height * (0.1 + Math.random() * 0.75), pop: T_HOLES + 0.2 + i * 0.32 + Math.random() * 0.15, r: 6 + Math.random() * 6 });
+        sparks = [];
+        buildOmega();
+      },
+
+      resize(width, height) { layout(width, height); buildOmega(); },
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = '#020104';
+        c.fillRect(0, 0, width, height);
+        c.save();
+
+        // Very slow zoom toward the last star
+        const zoom = 1 + ease.inCubic(prog(t, T_LAST, T_OUT)) * 0.6;
+        c.translate(cx, cy);
+        c.scale(zoom, zoom);
+        c.translate(-cx, -cy);
+        c.globalCompositeOperation = 'lighter';
+
+        // ---- Galaxies fading out ----
+        for (const g of galaxies) {
+          const a = prog(t, 0, 0.6) * (1 - prog(t, g.die - 1.2, g.die));
+          if (a <= 0) continue;
+          glow(c, g.x, g.y, M * 0.28, g.col, 0.28 * a);
+          // Two faint spiral arms
+          c.strokeStyle = `rgb(${g.col})`;
+          c.lineWidth = 1.2;
+          c.globalAlpha = 0.35 * a;
+          for (let arm = 0; arm < 2; arm++) {
+            c.beginPath();
+            for (let i = 0; i < 40; i++) {
+              const r = i * M * 0.006, an = g.rot + t * 0.2 + arm * Math.PI + i * 0.18;
+              const x = g.x + Math.cos(an) * r, y = g.y + Math.sin(an) * r * 0.6;
+              if (i) c.lineTo(x, y); else c.moveTo(x, y);
+            }
+            c.stroke();
+          }
+        }
+
+        // ---- Stars burning out (they redden as the universe ages) ----
+        const age = prog(t, 0, T_LAST);
+        for (const s of stars) {
+          const d = t - s.die;
+          if (d > 0.35) continue;
+          const hue = s.h - age * 190; // blue-white -> orange -> red
+          if (d > 0) {
+            // A last little flare as it dies
+            glow(c, s.x, s.y, 8 + d * 30, '255,190,150', (1 - d / 0.35) * 0.6);
+            continue;
+          }
+          c.globalAlpha = (0.55 + 0.45 * Math.sin(t * 2 + s.tw)) * prog(t, 0, 0.5) * (1 - age * 0.4);
+          c.fillStyle = `hsl(${(hue + 360) % 360},70%,${80 - age * 20}%)`;
+          c.fillRect(s.x, s.y, s.s, s.s);
+        }
+
+        // ---- Black holes evaporating ----
+        for (const h of holes) {
+          const vis = prog(t, T_HOLES - 1.5, T_HOLES - 0.5);
+          if (t > h.pop + 0.5 || vis <= 0) continue;
+          if (t < h.pop) {
+            const r = h.r * (1 - prog(t, T_HOLES, h.pop) * 0.7);
+            glow(c, h.x, h.y, r * 3, '255,140,80', 0.35 * vis);
+            c.globalCompositeOperation = 'source-over';
+            c.globalAlpha = vis;
+            c.fillStyle = '#000000';
+            c.beginPath(); c.arc(h.x, h.y, r, 0, Math.PI * 2); c.fill();
+            c.globalCompositeOperation = 'lighter';
+          } else {
+            const d = (t - h.pop) / 0.5;
+            glow(c, h.x, h.y, 10 + d * 50, '255,230,200', 1 - d);
+          }
+        }
+
+        // ---- The last star ----
+        if (t < T_OUT + 0.3) {
+          const vis = prog(t, 0.2, 0.8);
+          // Flickers more and more as it dies
+          const flick = t > T_LAST ? 0.6 + 0.4 * Math.sin(t * 13) * Math.sin(t * 7.3) : 1;
+          const dying = 1 - prog(t, T_OUT - 0.15, T_OUT);
+          const after = t > T_OUT ? 1 - prog(t, T_OUT, T_OUT + 0.3) : 0;
+          const col = t < T_LAST ? '255,236,200' : '255,120,80';
+          glow(c, cx, cy, (14 + prog(t, T_HOLES, T_LAST) * 30) * flick, col, vis * dying * 0.95);
+          // A faint wide halo so the last star feels important
+          if (t > T_HOLES) glow(c, cx, cy, M * 0.25 * flick, '255,110,70', 0.12 * prog(t, T_HOLES, T_LAST) * dying);
+          c.globalAlpha = vis * dying;
+          c.fillStyle = '#fff4e6';
+          c.beginPath(); c.arc(cx, cy, 2.2 + prog(t, T_HOLES, T_LAST) * 1.8, 0, Math.PI * 2); c.fill();
+          // Final tiny puff
+          if (after > 0) glow(c, cx, cy, 40 * (1 - after), '255,120,80', after * 0.5);
+        }
+
+        c.restore();
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+
+        // ---- Ω drawn by a line of light ----
+        if (t >= T_DRAW) {
+          const k = ease.inOut(prog(t, T_DRAW, T_IGNITE));
+          const lit = prog(t, T_IGNITE, T_IGNITE + 0.6);
+          // Rays behind Ω after it ignites
+          if (lit > 0) {
+            glow(c, cx, cy + M * 0.05, M * 0.9, '255,200,120', 0.35 * lit);
+            const rays = 16, rot = (t - T_IGNITE) * 0.12;
+            for (let i = 0; i < rays; i++) {
+              const a = rot + i / rays * Math.PI * 2;
+              const g = c.createLinearGradient(cx, cy, cx + Math.cos(a) * M, cy + Math.sin(a) * M);
+              g.addColorStop(0, `rgba(255,220,160,${0.22 * lit})`);
+              g.addColorStop(1, 'rgba(255,220,160,0)');
+              c.fillStyle = g;
+              c.globalAlpha = 1;
+              c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, M * 1.1, a - 0.05, a + 0.05); c.closePath(); c.fill();
+            }
+          }
+          const pulse = 1 + 0.08 * Math.sin((t - T_IGNITE) * 3) * lit;
+          strokeOmega(c, k, (10 + 10 * lit) * pulse, '#ffb35c', 0.25 + 0.2 * lit);
+          strokeOmega(c, k, (4 + 3 * lit) * pulse, '#ffe2b0', 0.8);
+          strokeOmega(c, k, 1.6 + 1.4 * lit, '#ffffff', 1);
+          // The drawing head
+          if (k < 1) {
+            const p = omegaPts[Math.floor((omegaPts.length - 1) * k)];
+            glow(c, p[0], p[1], 28, '255,240,210', 1);
+          }
+          // A new universe: sparks bursting out of Ω
+          if (lit > 0 && sparks.length < 260) {
+            for (let i = 0; i < 6; i++) {
+              const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 380;
+              sparks.push({ x: cx, y: cy + M * 0.05, vx: Math.cos(a) * v, vy: Math.sin(a) * v, h: Math.random() * 360 });
+            }
+          }
+          for (const s of sparks) {
+            s.x += s.vx * dt; s.y += s.vy * dt;
+            s.vx *= 0.985; s.vy *= 0.985;
+            c.globalAlpha = 0.8;
+            c.fillStyle = `hsl(${s.h},80%,80%)`;
+            c.fillRect(s.x, s.y, 2, 2);
+          }
+        }
+
+        // ---- Year counter ----
+        c.globalCompositeOperation = 'source-over';
+        if (t > 0.3 && t < T_DRAW) {
+          let label;
+          if (t < T_OUT) {
+            const exp = Math.round(10 + Math.pow(prog(t, 0.3, T_OUT - 0.4), 1.6) * 90);
+            label = `year 10${sup(exp)}`;
+          } else label = '∞';
+          c.globalAlpha = prog(t, 0.3, 0.8) * (1 - prog(t, T_DRAW - 0.4, T_DRAW)) * 0.85;
+          c.font = t < T_OUT ? '18px monospace' : 'bold 30px monospace';
+          c.textAlign = 'center';
+          c.fillStyle = t < T_OUT ? '#c9c2d8' : '#ffffff';
+          c.fillText(label, cx, height * 0.8);
+          c.textAlign = 'start';
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
   return { setup, has, play, tap, get active() { return running; } };
 })();

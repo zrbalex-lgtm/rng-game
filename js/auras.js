@@ -74,6 +74,7 @@ const AURAS = [
   // Added in batch 3
   { id: 'bigbang',      name: 'Big Bang',      chance: 5000000,   tier: 'transcendent' },
   { id: 'velocity',     name: 'Velocity',      chance: 7120780,   tier: 'transcendent' },
+  { id: 'omega',        name: 'Omega',         chance: 9999999,   tier: 'transcendent' },
   { id: 'dimension',    name: 'Dimension',     chance: 15000000,  tier: 'transcendent' },
   { id: 'multiverse',   name: 'Multiverse',    chance: 20000000,  tier: 'transcendent' },
   { id: 'infinity',     name: 'Infinity',      chance: 100000000, tier: 'unstable' },
