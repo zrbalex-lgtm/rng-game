@@ -6936,5 +6936,298 @@ const Cutscene = (() => {
     };
   };
 
+  // =====================================================================
+  // Scene: Null: Nihility (mutation, 1 in 36,000,000, ~11 s) - even nothing ends
+  //   0.0  the white ∅ from Null hangs in the void
+  //   0.6  a terminal line types: "> delete null"
+  //   1.9  the ∅ unravels; hairline cracks race across the black screen
+  //   3.9  reality shatters into shards that fall away
+  //   4.0  behind it: an endless tunnel of nothing, spiralling inward
+  //   7.3  everything collapses into one point...
+  //   7.9  ...which bursts (white flash)
+  //   8.3  a hole in a faint grey haze; light falls in and is gone.
+  //        a thin hollow ∅ marks where it was
+  // =====================================================================
+  SCENES.null_nihility = () => {
+    const T_TYPE = 0.6, T_CRACK = 1.9, T_SHATTER = 3.9, T_COLLAPSE = 7.3, T_BURST = 7.9, T_END = 8.3;
+    const LINE = '> delete null';
+    let W, H, cx, cy, M, diag;
+    let cracks = [], shards = [], motes = [], arcs = [];
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; cy = height * 0.42; M = Math.min(width, height); diag = Math.hypot(width, height); }
+
+    // Random-walk crack polylines branching out from the center
+    function buildCracks() {
+      cracks = [];
+      const grow = (x, y, a, len, depth, start) => {
+        const pts = [[x, y]];
+        let d = 0;
+        const step = 18;
+        while (d < len) {
+          a += (Math.random() - 0.5) * 0.7;
+          x += Math.cos(a) * step; y += Math.sin(a) * step; d += step;
+          pts.push([x, y]);
+          if (depth < 2 && Math.random() < 0.08) grow(x, y, a + (Math.random() < 0.5 ? 1 : -1) * (0.5 + Math.random() * 0.6), len * 0.45, depth + 1, start + d / len * 0.5);
+        }
+        cracks.push({ pts, start, w: depth === 0 ? 2 : 1 });
+      };
+      for (let i = 0; i < 14; i++) grow(cx, cy, i / 14 * Math.PI * 2 + Math.random() * 0.3, diag * (0.45 + Math.random() * 0.25), 0, Math.random() * 0.15);
+    }
+
+    // Jittered triangle grid covering the screen
+    function buildShards() {
+      shards = [];
+      const cols = 7, rows = 12;
+      const gx = [], cw = W / cols, ch = H / rows;
+      for (let r = 0; r <= rows; r++) {
+        gx.push([]);
+        for (let q = 0; q <= cols; q++) {
+          const edge = r === 0 || r === rows || q === 0 || q === cols;
+          gx[r].push([q * cw + (edge ? 0 : (Math.random() - 0.5) * cw * 0.6), r * ch + (edge ? 0 : (Math.random() - 0.5) * ch * 0.6)]);
+        }
+      }
+      for (let r = 0; r < rows; r++) {
+        for (let q = 0; q < cols; q++) {
+          const a = gx[r][q], b = gx[r][q + 1], c2 = gx[r + 1][q + 1], d = gx[r + 1][q];
+          for (const tri of [[a, b, c2], [a, c2, d]]) {
+            const mx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, my = (tri[0][1] + tri[1][1] + tri[2][1]) / 3;
+            const ang = Math.atan2(my - cy, mx - cx), dist = Math.hypot(mx - cx, my - cy);
+            shards.push({
+              pts: tri.map(p => [p[0] - mx, p[1] - my]), x: mx, y: my,
+              vx: Math.cos(ang) * (60 + dist * 0.6), vy: Math.sin(ang) * (60 + dist * 0.6) + 40,
+              rot: 0, vr: (Math.random() - 0.5) * 3, delay: dist / diag * 0.5, sc: 1
+            });
+          }
+        }
+      }
+    }
+
+    function spawnMote(m) {
+      m.a = Math.random() * Math.PI * 2;
+      m.r = diag * (0.35 + Math.random() * 0.3);
+      m.v = 0.4 + Math.random() * 0.8;
+      m.s = 1 + Math.random() * 1.8;
+    }
+
+    // ∅ sign (ring + slash) at radius R
+    function sign(c, R, lw, color, alpha) {
+      c.globalAlpha = alpha;
+      c.strokeStyle = color;
+      c.lineWidth = lw;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.arc(cx, cy, R, 0, Math.PI * 2);
+      c.stroke();
+      const L = R * 1.45;
+      c.beginPath();
+      c.moveTo(cx + L * 0.62, cy - L * 0.78);
+      c.lineTo(cx - L * 0.62, cy + L * 0.78);
+      c.stroke();
+      c.lineCap = 'butt';
+    }
+
+    return {
+      flashAt: T_BURST,
+      flashColor: '#ffffff',
+      textAt: 10.3,
+      autoCloseAt: 26,
+
+      init(width, height) {
+        layout(width, height);
+        buildCracks();
+        buildShards();
+        motes = [];
+        for (let i = 0; i < 140; i++) { const m = {}; spawnMote(m); m.r *= Math.random(); motes.push(m); }
+        // The ∅ ring broken into arc pieces for the unravel
+        arcs = [];
+        for (let i = 0; i < 16; i++) arcs.push({ a0: i / 16 * Math.PI * 2, da: (Math.random() - 0.5) * 2.5, dr: 40 + Math.random() * 120 });
+      },
+
+      resize(width, height) { layout(width, height); buildCracks(); buildShards(); },
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = '#020203';
+        c.fillRect(0, 0, width, height);
+        c.save();
+
+        let shake = 0;
+        if (t > T_CRACK && t < T_SHATTER) shake = 1 + prog(t, T_CRACK, T_SHATTER) * 5;
+        [[T_SHATTER, 14], [T_BURST, 10]].forEach(([k, a]) => { const d = t - k; if (d >= 0 && d < 0.5) shake = Math.max(shake, a * (1 - d / 0.5)); });
+        if (t > T_COLLAPSE && t < T_BURST) shake = Math.max(shake, prog(t, T_COLLAPSE, T_BURST) * 7);
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+
+        const R0 = M * 0.22;
+
+        // ---- Act 1: the ∅ from Null, then it unravels ----
+        if (t < T_SHATTER) {
+          const un = ease.inCubic(prog(t, T_CRACK, T_SHATTER - 0.2));
+          c.globalCompositeOperation = 'lighter';
+          glow(c, cx, cy, R0 * 2.2, '200,215,230', 0.25 * (1 - un) * prog(t, 0, 0.4));
+          c.globalCompositeOperation = 'source-over';
+          const lw = Math.max(6, R0 * 0.13);
+          c.strokeStyle = '#f2f4f6';
+          c.lineWidth = lw;
+          c.lineCap = 'round';
+          // Ring pieces drift apart, twist and fade
+          for (const p of arcs) {
+            const r = R0 + un * p.dr;
+            const a = p.a0 + un * p.da;
+            c.globalAlpha = prog(t, 0, 0.4) * (1 - un);
+            c.beginPath();
+            c.arc(cx, cy, r, a, a + Math.PI * 2 / 16 * (1 - un * 0.7));
+            c.stroke();
+          }
+          // Slash splits into two halves that slide apart
+          const L = R0 * 1.45, off = un * 60;
+          c.globalAlpha = prog(t, 0, 0.4) * (1 - un);
+          c.beginPath(); c.moveTo(cx + L * 0.62 + off, cy - L * 0.78 - off * 0.4); c.lineTo(cx + off * 0.5, cy - off * 0.2); c.stroke();
+          c.beginPath(); c.moveTo(cx - off * 0.5, cy + off * 0.2); c.lineTo(cx - L * 0.62 - off, cy + L * 0.78 + off * 0.4); c.stroke();
+          c.lineCap = 'butt';
+
+          // Terminal line (glitches out once the cracks start)
+          if (t >= T_TYPE) {
+            const n = Math.min(LINE.length, Math.floor((t - T_TYPE) / 0.08));
+            let txt = LINE.slice(0, n);
+            if (t > T_CRACK) txt = txt.split('').map(ch => Math.random() < prog(t, T_CRACK, T_CRACK + 1.2) ? ' ' : ch).join('');
+            c.globalAlpha = 1 - prog(t, T_CRACK + 0.8, T_CRACK + 1.4);
+            c.font = '18px monospace';
+            c.textBaseline = 'middle';
+            const x = cx - c.measureText(LINE).width / 2, y = cy + R0 * 2.1;
+            c.fillStyle = '#9aa0a6';
+            c.fillText(txt, x, y);
+            if (t < T_CRACK && Math.floor(t * 2.5) % 2 === 0) { c.fillStyle = '#d0d4d8'; c.fillRect(x + c.measureText(txt).width + 3, y - 10, 9, 20); }
+            c.textBaseline = 'alphabetic';
+          }
+
+          // Hairline cracks across the void
+          if (t >= T_CRACK) {
+            const k = prog(t, T_CRACK, T_SHATTER - 0.1);
+            c.strokeStyle = '#e8ecf0';
+            c.globalAlpha = 0.85;
+            for (const cr of cracks) {
+              const local = clamp((k - cr.start) / (1 - cr.start), 0, 1);
+              if (local <= 0) continue;
+              const n = Math.max(2, Math.floor(cr.pts.length * ease.outCubic(local)));
+              c.lineWidth = cr.w;
+              c.beginPath();
+              c.moveTo(cr.pts[0][0], cr.pts[0][1]);
+              for (let i = 1; i < n; i++) c.lineTo(cr.pts[i][0], cr.pts[i][1]);
+              c.stroke();
+            }
+            // The cracks start to glow right before they break
+            const g = prog(t, T_SHATTER - 0.6, T_SHATTER);
+            if (g > 0) {
+              c.globalCompositeOperation = 'lighter';
+              glow(c, cx, cy, diag * 0.5, '180,190,210', 0.25 * g);
+              c.globalCompositeOperation = 'source-over';
+            }
+          }
+        }
+
+        // ---- Act 2: the tunnel of nothing (behind the shattered screen) ----
+        if (t >= T_SHATTER && t < T_BURST) {
+          const col = ease.inCubic(prog(t, T_COLLAPSE, T_BURST));   // collapse to a point
+          const scale = 1 - col;
+          const ph = (t - T_SHATTER) * 0.6;
+          c.lineWidth = 1.5;
+          for (let i = 0; i < 18; i++) {
+            const f = ((i + ph) % 18) / 18;
+            const r = f * f * diag * 0.75 * scale;
+            c.globalAlpha = f * 0.5 * prog(t, T_SHATTER, T_SHATTER + 0.6);
+            c.strokeStyle = i % 3 === 0 ? '#8c8ca8' : '#55555f';
+            c.beginPath();
+            // Slightly squashed, twisting rings
+            c.ellipse(cx, cy, r, r * 0.92, ph * 0.5 + i * 0.2, 0, Math.PI * 2);
+            c.stroke();
+          }
+          // Light motes spiralling in and blinking out at the core
+          c.fillStyle = '#d8dce6';
+          for (const m of motes) {
+            m.r -= m.v * (90 + m.r * 0.6) * dt * (1 + col * 4);
+            m.a += dt * (0.6 + 40 / (m.r + 30));
+            if (m.r < 6) spawnMote(m);
+            c.globalAlpha = Math.min(1, m.r / 60) * 0.8 * prog(t, T_SHATTER, T_SHATTER + 0.6);
+            c.fillRect(cx + Math.cos(m.a) * m.r * scale, cy + Math.sin(m.a) * m.r * scale, m.s, m.s);
+          }
+          // The core: a black disc with a pale rim
+          const core = M * 0.08 * scale + 3;
+          c.globalAlpha = 1;
+          c.fillStyle = '#000000';
+          c.beginPath(); c.arc(cx, cy, core, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = '#c8cce0';
+          c.lineWidth = 1;
+          c.beginPath(); c.arc(cx, cy, core, 0, Math.PI * 2); c.stroke();
+          // The last point of light before the burst
+          if (col > 0.6) { c.globalCompositeOperation = 'lighter'; glow(c, cx, cy, 30 + col * 40, '255,255,255', col); c.globalCompositeOperation = 'source-over'; }
+
+          // Shards of the old black screen falling away
+          const sd = t - T_SHATTER;
+          if (sd < 2.6) {
+            for (const s of shards) {
+              const lt = Math.max(0, sd - s.delay);
+              const x = s.x + s.vx * lt, y = s.y + s.vy * lt + 120 * lt * lt;
+              const sc = Math.max(0, 1 - lt * 0.35);
+              const rot = s.vr * lt;
+              const co = Math.cos(rot) * sc, si = Math.sin(rot) * sc;
+              c.globalAlpha = 1;
+              c.beginPath();
+              s.pts.forEach(([px, py], i) => { const X = x + px * co - py * si, Y = y + px * si + py * co; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); });
+              c.closePath();
+              c.fillStyle = '#030304';
+              c.fill();
+              c.strokeStyle = 'rgba(220,225,235,0.5)';
+              c.lineWidth = 1;
+              c.stroke();
+            }
+          }
+        }
+
+        // ---- Act 3: a hole in a pale haze, light falling in ----
+        if (t >= T_BURST) {
+          const k = prog(t, T_BURST, T_END + 0.6);
+          c.globalCompositeOperation = 'lighter';
+          glow(c, cx, cy, diag * 0.7, '70,66,90', 0.55 * k);
+          c.globalCompositeOperation = 'source-over';
+          // Motes drifting inward and vanishing at the edge of the hole
+          const Rh = M * 0.24;
+          c.fillStyle = '#e6e8f0';
+          for (const m of motes) {
+            m.r -= m.v * 40 * dt;
+            m.a += dt * 0.2;
+            if (m.r < Rh * 0.85) spawnMote(m);
+            c.globalAlpha = clamp((m.r - Rh * 0.85) / 50, 0, 1) * 0.8 * k;
+            c.fillRect(cx + Math.cos(m.a) * m.r, cy + Math.sin(m.a) * m.r, m.s, m.s);
+          }
+          // Anti-light: a soft-edged black hole in the haze
+          const g = c.createRadialGradient(cx, cy, Rh * 0.6, cx, cy, Rh * 1.5);
+          g.addColorStop(0, 'rgba(0,0,0,1)');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          c.globalAlpha = k;
+          c.fillStyle = g;
+          c.beginPath(); c.arc(cx, cy, Rh * 1.5, 0, Math.PI * 2); c.fill();
+          // A thin hollow ∅: double ring and slash, drawn as outlines only
+          const breathe = 0.85 + 0.15 * Math.sin((t - T_END) * 2.2);
+          const ka = prog(t, T_END, T_END + 0.8) * breathe;
+          sign(c, R0 * 1.06, 1.5, '#eef0f6', ka);
+          sign(c, R0 * 0.94, 1.5, '#eef0f6', ka * 0.8);
+          // A faint violet echo ring expanding outward every 2 s
+          const e = ((t - T_END) % 2) / 2;
+          if (t > T_END) {
+            c.globalAlpha = (1 - e) * 0.4;
+            c.strokeStyle = '#a99cff';
+            c.lineWidth = 1;
+            c.beginPath(); c.arc(cx, cy, R0 + e * M * 0.5, 0, Math.PI * 2); c.stroke();
+          }
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
   return { setup, has, play, tap, get active() { return running; } };
 })();
