@@ -65,6 +65,7 @@ const AURAS = [
   { id: 'supernova',    name: 'Supernova',     chance: 75000,   tier: 'cosmic' },
   { id: 'phoenix',      name: 'Phoenix',       chance: 150000,  tier: 'phenomenal' },
   { id: 'leviathan',    name: 'Leviathan',     chance: 500000,  tier: 'phenomenal' },
+  { id: 'null',         name: 'Null',          chance: 720000,  tier: 'phenomenal' },
   { id: 'bounded',      name: 'Bounded',       chance: 100000,  tier: 'phenomenal' },
   { id: 'virtual',      name: 'Virtual',       chance: 240000,  tier: 'phenomenal' },
   { id: 'hollowpurple', name: 'Hollow Purple', chance: 1000000, tier: 'transcendent' },

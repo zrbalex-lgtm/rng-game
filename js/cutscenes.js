@@ -6715,5 +6715,226 @@ const Cutscene = (() => {
     };
   };
 
+  // =====================================================================
+  // Scene: Null (1 in 720,000, ~9 s) - everything gets erased
+  //   0.0  a quiet, colorful starfield
+  //   1.0  the colors drain to grey
+  //   1.8  a black hole-less "absence" opens and erases everything it touches;
+  //        erased stars crumble into pixels that fall into it
+  //   4.3  nothing is left - pure black
+  //   4.6  a terminal line types itself: "> value = null"
+  //   6.2  the screen inverts to white; a black ∅ ring is drawn and slashed
+  //   7.2  inverts back: a white ∅ hangs in the void, grey dust drifts into it
+  // =====================================================================
+  SCENES.null = () => {
+    const T_GREY = 1.0, T_ERASE = 1.8, T_EMPTY = 4.3, T_TYPE = 4.6, T_INV = 6.2, T_SLASH = 6.85, T_BACK = 7.25;
+    const LINE = '> value = null';
+    let W, H, cx, cy, M, diag;
+    let stars = [], bits = [], dust = [], clouds = [];
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; cy = height * 0.42; M = Math.min(width, height); diag = Math.hypot(width, height); }
+
+    // HSL -> 'r,g,b' string for glow()
+    function hslRgb(h, sat, l) {
+      const f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (l - sat * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+      return `${f(0)},${f(8)},${f(4)}`;
+    }
+
+    function eraseR(t) { return ease.inCubic(prog(t, T_ERASE, T_EMPTY)) * diag * 0.62; }
+
+    function spawnDust(d) {
+      d.a = Math.random() * Math.PI * 2;
+      d.r = M * (0.45 + Math.random() * 0.5);
+      d.v = 0.3 + Math.random() * 0.6;
+      d.s = 1 + Math.random() * 2;
+    }
+
+    // The ∅ symbol: ring drawn by progress kRing, slash by kSlash
+    function drawNullSign(c, kRing, kSlash, color, R) {
+      c.strokeStyle = color;
+      c.lineCap = 'round';
+      c.lineWidth = Math.max(6, R * 0.13);
+      if (kRing > 0) {
+        c.beginPath();
+        c.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + kRing * Math.PI * 2);
+        c.stroke();
+      }
+      if (kSlash > 0) {
+        const L = R * 1.45;
+        const x0 = cx + L * 0.62, y0 = cy - L * 0.78, x1 = cx - L * 0.62, y1 = cy + L * 0.78;
+        c.beginPath();
+        c.moveTo(x0, y0);
+        c.lineTo(x0 + (x1 - x0) * kSlash, y0 + (y1 - y0) * kSlash);
+        c.stroke();
+      }
+      c.lineCap = 'butt';
+    }
+
+    return {
+      flashAt: T_INV,
+      flashColor: '#ffffff',
+      textAt: 8.6,
+      autoCloseAt: 24,
+
+      init(width, height) {
+        layout(width, height);
+        stars = [];
+        for (let i = 0; i < 260; i++) {
+          stars.push({ x: Math.random() * width, y: Math.random() * height, s: 1 + Math.random() * 2.2, h: Math.random() * 360, tw: Math.random() * 6, alive: true });
+        }
+        // Soft colorful nebulae - the first things to lose their color
+        clouds = [[0.25, 0.25, 280], [0.75, 0.55, 190], [0.4, 0.8, 330]].map(([fx, fy, h]) => ({ x: fx * width, y: fy * height, h, r: Math.min(width, height) * (0.35 + Math.random() * 0.15) }));
+        bits = [];
+        dust = [];
+        for (let i = 0; i < 90; i++) { const d = {}; spawnDust(d); d.r = M * (0.2 + Math.random() * 0.8); dust.push(d); }
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+
+        // Inverted phase: white world, black ink
+        const inverted = t >= T_INV && t < T_BACK;
+        // A few flickers between white and black right before settling back
+        const flick = t >= T_BACK - 0.25 && t < T_BACK && Math.floor(t * 30) % 2 === 0;
+        c.fillStyle = inverted && !flick ? '#f4f4f2' : '#020203';
+        c.fillRect(0, 0, width, height);
+        c.save();
+
+        let shake = 0;
+        [[T_SLASH, 12], [T_BACK, 6]].forEach(([k, a]) => { const d = t - k; if (d >= 0 && d < 0.4) shake = Math.max(shake, a * (1 - d / 0.4)); });
+        if (t > T_ERASE && t < T_EMPTY) shake = Math.max(shake, prog(t, T_ERASE, T_EMPTY) * 2.5);
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+
+        // ---- Starfield, losing its color, then erased ----
+        if (t < T_EMPTY + 0.2) {
+          const sat = 90 * (1 - prog(t, T_GREY, T_ERASE + 0.4));
+          const R = eraseR(t);
+          // Nebulae: drain to grey, fade once the void reaches them
+          c.globalCompositeOperation = 'lighter';
+          for (const n of clouds) {
+            const gone = R > 0 ? clamp((R - Math.hypot(n.x - cx, n.y - cy) + n.r * 0.5) / n.r, 0, 1) : 0;
+            const rgb = hslRgb(n.h, sat / 100, 0.6);
+            glow(c, n.x, n.y, n.r, rgb, 0.45 * (1 - gone) * prog(t, 0, 0.8));
+          }
+          c.globalCompositeOperation = 'source-over';
+          for (const s of stars) {
+            if (!s.alive) continue;
+            if (R > 0 && Math.hypot(s.x - cx, s.y - cy) < R) {
+              // Crumble into pixels that fall into the void
+              s.alive = false;
+              for (let i = 0; i < 4; i++) bits.push({ x: s.x + (Math.random() - 0.5) * 6, y: s.y + (Math.random() - 0.5) * 6, life: 0, max: 0.3 + Math.random() * 0.4, s: 1 + Math.random() * 2 });
+              continue;
+            }
+            const a = 0.55 + 0.45 * Math.sin(t * 2 + s.tw);
+            c.globalAlpha = a * prog(t, 0, 0.6);
+            c.fillStyle = `hsl(${s.h},${sat}%,80%)`;
+            c.fillRect(s.x, s.y, s.s, s.s);
+          }
+
+          // The absence: a perfect black disc with a thin bright rim
+          if (R > 0) {
+            c.globalAlpha = 1;
+            c.fillStyle = '#000000';
+            c.beginPath();
+            c.arc(cx, cy, R, 0, Math.PI * 2);
+            c.fill();
+            c.globalCompositeOperation = 'lighter';
+            glow(c, cx, cy, R + 30, '200,210,220', 0.08);
+            c.strokeStyle = '#e8ecef';
+            c.lineWidth = 1.5;
+            c.globalAlpha = 0.85 * (1 - prog(t, T_EMPTY - 0.3, T_EMPTY + 0.2));
+            c.beginPath();
+            c.arc(cx, cy, R, 0, Math.PI * 2);
+            c.stroke();
+            // Static jitter along the rim
+            c.fillStyle = '#ffffff';
+            for (let i = 0; i < 40; i++) {
+              const a = Math.random() * Math.PI * 2, rr = R + (Math.random() - 0.5) * 8;
+              c.fillRect(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 2, 2);
+            }
+            c.globalCompositeOperation = 'source-over';
+          }
+        }
+
+        // Erased pixels sliding inward and vanishing
+        c.fillStyle = '#c8ccd0';
+        for (let i = bits.length - 1; i >= 0; i--) {
+          const b = bits[i];
+          b.life += dt;
+          if (b.life > b.max) { bits.splice(i, 1); continue; }
+          b.x += (cx - b.x) * dt * 3;
+          b.y += (cy - b.y) * dt * 3;
+          c.globalAlpha = 1 - b.life / b.max;
+          c.fillRect(b.x, b.y, b.s, b.s);
+        }
+
+        // ---- The terminal line in the empty void ----
+        if (t >= T_TYPE && t < T_INV) {
+          const n = Math.min(LINE.length, Math.floor((t - T_TYPE) / 0.075));
+          const txt = LINE.slice(0, n);
+          c.globalAlpha = 1;
+          c.font = '20px monospace';
+          c.textBaseline = 'middle';
+          const fullW = c.measureText(LINE).width;
+          const x = cx - fullW / 2;
+          c.fillStyle = '#9aa0a6';
+          c.fillText(txt, x, cy);
+          if (n >= LINE.length) {
+            // Highlight the word "null"
+            const pre = c.measureText('> value = ').width;
+            c.fillStyle = '#ffffff';
+            c.fillText('null', x + pre, cy);
+          }
+          if (Math.floor(t * 2.5) % 2 === 0) {
+            c.fillStyle = '#d0d4d8';
+            c.fillRect(x + c.measureText(txt).width + 3, cy - 11, 10, 22);
+          }
+          c.textBaseline = 'alphabetic';
+        }
+
+        // ---- The ∅ sign ----
+        const R = M * 0.22;
+        if (inverted && !flick) {
+          // Black ink on white: ring drawn, then the slash cuts through
+          drawNullSign(c, ease.outCubic(prog(t, T_INV + 0.1, T_SLASH - 0.05)), ease.outCubic(prog(t, T_SLASH, T_SLASH + 0.15)), '#050505', R);
+        } else if (t >= T_BACK - 0.25) {
+          // White ∅ hanging in the void, slowly breathing
+          c.globalCompositeOperation = 'lighter';
+          const pulse = 0.85 + 0.15 * Math.sin((t - T_BACK) * 3);
+          glow(c, cx, cy, R * 2.2, '200,215,230', 0.25 * pulse);
+          // Grey dust drifting in and disappearing at the ring
+          c.fillStyle = '#b8bec4';
+          for (const d of dust) {
+            d.r -= d.v * 60 * dt;
+            d.a += dt * 0.25;
+            if (d.r < R * 0.9) spawnDust(d);
+            c.globalAlpha = Math.min(1, (d.r - R * 0.9) / 40) * 0.7;
+            c.fillRect(cx + Math.cos(d.a) * d.r, cy + Math.sin(d.a) * d.r, d.s, d.s);
+          }
+          c.globalAlpha = pulse;
+          drawNullSign(c, 1, 1, '#f2f4f6', R);
+          c.globalCompositeOperation = 'source-over';
+          // A thin shock ring when the world snaps back
+          const d = t - T_BACK;
+          if (d >= 0 && d < 0.8) {
+            c.globalAlpha = 1 - d / 0.8;
+            c.strokeStyle = '#ffffff';
+            c.lineWidth = 2;
+            c.beginPath();
+            c.arc(cx, cy, R + d * diag * 0.7, 0, Math.PI * 2);
+            c.stroke();
+          }
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
   return { setup, has, play, tap, get active() { return running; } };
 })();
