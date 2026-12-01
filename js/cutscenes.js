@@ -7229,5 +7229,217 @@ const Cutscene = (() => {
     };
   };
 
+  // =====================================================================
+  // Scene: Dimension (1 in 15,000,000, ~11 s) - climbing through dimensions
+  // One 6D hypercube drives the whole scene: each axis grows in turn, so
+  //   0.3  0D: a single point
+  //   1.5  1D: it stretches into a line
+  //   2.8  2D: the line sweeps into a square on a flat grid
+  //   4.0  3D: the square extrudes into a rotating cube in space
+  //   5.5  4D: the cube grows a fourth axis - a tesseract turning inside out
+  //   8.0  flash; space folds into a kaleidoscope
+  //   8.1  5D, 6D... ∞D: the hypercube explodes into a huge spinning lattice
+  // =====================================================================
+  SCENES.dimension = () => {
+    const N = 6;
+    // Axis growth windows [start, end] for x, y, z, w, v, u
+    const GROW = [[1.5, 2.5], [2.8, 3.7], [4.0, 5.0], [5.5, 6.7], [8.1, 8.8], [8.9, 9.6]];
+    // Edge colors per axis
+    const COLS = ['120,230,255', '110,150,255', '180,120,255', '255,110,220', '255,210,110', '255,255,255'];
+    // Rotation planes [axis i, axis j, speed]
+    const PLANES = [[0, 2, 0.55], [1, 2, 0.35], [0, 3, 0.7], [1, 3, 0.45], [2, 3, 0.3], [0, 4, 0.5], [3, 4, 0.6], [1, 5, 0.55], [4, 5, 0.4]];
+    const T_FLASH = 8.0;
+    let W, H, cx, cy, M;
+    let verts = [], edges = [], ang = [], stars = [], proj = [];
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; cy = height * 0.42; M = Math.min(width, height); }
+
+    function scales(t) { return GROW.map(([a, b]) => ease.inOut(prog(t, a, b))); }
+
+    // Rotate, then project nD -> 2D with nested perspective
+    function project(sc, R) {
+      for (let k = 0; k < verts.length; k++) {
+        const v = verts[k].map((x, i) => x * sc[i]);
+        PLANES.forEach(([i, j], p) => {
+          const c = Math.cos(ang[p]), s = Math.sin(ang[p]);
+          const a = v[i], b = v[j];
+          v[i] = a * c - b * s;
+          v[j] = a * s + b * c;
+        });
+        for (let d = N - 1; d >= 3; d--) {
+          // Gentle perspective per extra dimension, clamped so nothing flies off-screen
+          const f = clamp(3 / (3.4 - v[d] * 0.55), 0.6, 1.6);
+          for (let i = 0; i < d; i++) v[i] *= f;
+        }
+        const f = 4 / (4 - v[2]);
+        proj[k] = [cx + v[0] * f * R, cy + v[1] * f * R, f];
+      }
+    }
+
+    return {
+      flashAt: T_FLASH,
+      flashColor: '#d6c8ff',
+      textAt: 10.6,
+      autoCloseAt: 26,
+
+      init(width, height) {
+        layout(width, height);
+        verts = []; edges = []; proj = [];
+        for (let m = 0; m < (1 << N); m++) verts.push(Array.from({ length: N }, (_, i) => (m >> i & 1 ? 1 : -1)));
+        for (let m = 0; m < (1 << N); m++) for (let i = 0; i < N; i++) if (!(m >> i & 1)) edges.push([m, m | (1 << i), i]);
+        ang = PLANES.map(() => 0);
+        ang[0] = 0.5; ang[1] = 0.35; // start the 3D view at an angle
+        stars = makeStars(140);
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = '#03020a';
+        c.fillRect(0, 0, width, height);
+        c.save();
+
+        const sc = scales(t);
+        // Which dimension we're in (for the label and effects)
+        let dim = 0;
+        sc.forEach((s, i) => { if (s > 0.02) dim = i + 1; });
+
+        // Shake when a new axis arrives
+        let shake = 0;
+        GROW.forEach(([a], i) => { const d = t - a; if (d >= 0 && d < 0.35) shake = Math.max(shake, (2 + i * 2) * (1 - d / 0.35)); });
+        if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+
+        // ---- Backgrounds ----
+        // Stars from 3D on
+        drawStars(c, stars, t, width, height, prog(t, 4.0, 5.0) * (1 - prog(t, T_FLASH - 0.2, T_FLASH) * 0.5));
+        // Flat 2D grid that spreads out, then tilts away as depth appears
+        const gv = prog(t, 2.8, 3.4) * (1 - prog(t, 4.0, 4.8));
+        if (gv > 0) {
+          c.strokeStyle = '#6e8cff';
+          c.lineWidth = 1;
+          const step = M * 0.09, reach = prog(t, 2.8, 3.7) * Math.max(width, height);
+          for (let k = -12; k <= 12; k++) {
+            for (const vert of [true, false]) {
+              const off = k * step;
+              if (Math.abs(off) > reach) continue;
+              c.globalAlpha = gv * 0.22 * (1 - Math.abs(off) / (reach + 1));
+              c.beginPath();
+              if (vert) { c.moveTo(cx + off, cy - reach); c.lineTo(cx + off, cy + reach); }
+              else { c.moveTo(cx - reach, cy + off); c.lineTo(cx + reach, cy + off); }
+              c.stroke();
+            }
+          }
+        }
+        // After the flash: kaleidoscope folds of space
+        if (t >= T_FLASH) {
+          const k = prog(t, T_FLASH, T_FLASH + 1);
+          c.globalCompositeOperation = 'lighter';
+          const rays = 12, rot = (t - T_FLASH) * 0.15;
+          for (let i = 0; i < rays; i++) {
+            const a = rot + i / rays * Math.PI * 2;
+            const g = c.createLinearGradient(cx, cy, cx + Math.cos(a) * M, cy + Math.sin(a) * M);
+            g.addColorStop(0, `rgba(${COLS[i % 5]},${0.22 * k})`);
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            c.fillStyle = g;
+            c.globalAlpha = 1;
+            c.beginPath();
+            c.moveTo(cx, cy);
+            c.arc(cx, cy, M * 1.2, a - 0.09, a + 0.09);
+            c.closePath();
+            c.fill();
+          }
+          c.globalCompositeOperation = 'source-over';
+        }
+
+        // ---- The hypercube ----
+        // Rotations only run in planes whose both axes exist (and speed up at the end)
+        const fast = 1 + prog(t, 5.5, 7.6) * 1.5 - prog(t, 9.6, 11) * 1.2;
+        PLANES.forEach(([i, j, sp], p) => { ang[p] += sp * dt * Math.min(sc[i], sc[j]) * fast; });
+        // Size: the lattice swells as higher dimensions unfold
+        const R = M * (0.2 + prog(t, 5.5, 6.7) * 0.04 + ease.outCubic(prog(t, 8.1, 9.8)) * 0.16);
+        project(sc, R);
+
+        c.globalCompositeOperation = 'lighter';
+        c.lineCap = 'round';
+        // Fades in at the start, dims a bit behind the title
+        const appear = prog(t, 0.2, 0.6) * (1 - prog(t, 10.3, 11) * 0.45);
+        // Chromatic ghosting once we're past 3D
+        const ghost = prog(t, 5.5, 6.7) * 3 + prog(t, 8.1, 9.6) * 3;
+        // (Skipped once 5D+ has many edges, to keep the frame rate up)
+        const passes = ghost > 0.2 && dim < 5 ? [[-ghost, '255,80,120', 0.35], [ghost, '80,220,255', 0.35], [0, null, 1]] : [[0, null, 1]];
+        for (const [off, tint, pa] of passes) {
+          for (const [a, b, axis] of edges) {
+            const s = sc[axis];
+            if (s < 0.01) continue;
+            // Edges along axes that haven't arrived yet would collapse onto each other; draw each once
+            let dup = false;
+            for (let i = 0; i < N; i++) if (sc[i] < 0.01 && (a >> i & 1)) { dup = true; break; }
+            if (dup) continue;
+            const pa1 = proj[a], pb = proj[b];
+            const depth = (pa1[2] + pb[2]) / 2;
+            c.strokeStyle = `rgb(${tint || COLS[axis]})`;
+            c.globalAlpha = appear * pa * Math.min(1, s * 3) * clamp(0.35 + (depth - 0.7) * 0.9, 0.25, 1) * (dim >= 5 ? 0.6 : 1);
+            c.lineWidth = tint ? 1.5 : 2;
+            c.beginPath();
+            c.moveTo(pa1[0] + off, pa1[1]);
+            c.lineTo(pb[0] + off, pb[1]);
+            c.stroke();
+          }
+        }
+        c.lineCap = 'butt';
+        // Vertices as glowing dots (only distinct ones)
+        for (let m = 0; m < verts.length; m++) {
+          let dup = false;
+          for (let i = 0; i < N; i++) if (sc[i] < 0.01 && (m >> i & 1)) { dup = true; break; }
+          if (dup) continue;
+          const [x, y, f] = proj[m];
+          if (dim >= 5) {
+            // Cheap dots instead of 64 gradients
+            c.globalAlpha = 0.9;
+            c.fillStyle = '#eef2ff';
+            c.fillRect(x - 1.5, y - 1.5, 3, 3);
+            continue;
+          }
+          const r = dim === 0 ? 10 + Math.sin(t * 5) * 2 : 3 * f;
+          glow(c, x, y, r * 4, '220,230,255', appear * 0.6);
+        }
+
+        // Pulse ring each time a dimension is added
+        GROW.forEach(([a], i) => {
+          const d = t - a;
+          if (d >= 0 && d < 0.9) {
+            c.globalAlpha = (1 - d / 0.9) * 0.6;
+            c.strokeStyle = `rgb(${COLS[i]})`;
+            c.lineWidth = 2;
+            c.beginPath();
+            c.arc(cx, cy, R * 1.2 + d * M * 0.6, 0, Math.PI * 2);
+            c.stroke();
+          }
+        });
+        c.globalCompositeOperation = 'source-over';
+
+        // ---- Dimension counter ----
+        if (t < 10.4) {
+          let label = `${dim}D`;
+          if (t >= 9.7) label = '∞D';
+          const lastStart = dim > 0 ? GROW[dim - 1][0] : 0.3;
+          const pop = 1 + 0.35 * (1 - prog(t, lastStart, lastStart + 0.3));
+          c.globalAlpha = prog(t, 0.3, 0.7) * (1 - prog(t, 10.0, 10.4));
+          c.font = `bold ${Math.round(30 * pop)}px monospace`;
+          c.textAlign = 'center';
+          c.fillStyle = dim > 0 ? `rgb(${COLS[Math.min(dim, N) - 1]})` : '#e8ecff';
+          c.fillText(label, cx, height * 0.8);
+          c.textAlign = 'start';
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
   return { setup, has, play, tap, get active() { return running; } };
 })();
