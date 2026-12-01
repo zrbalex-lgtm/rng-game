@@ -30,11 +30,13 @@ const RNG = (() => {
     return a;
   }
 
-  // 1 in MUTATION_ODDS chance to turn a rolled aura into one of its mutations
+  // Each mutation has its own odds: base chance / mutation chance
+  // (1 in MUTATION_ODDS for the usual 50x-rarer ones, much rarer for e.g. Shadow: Monarch)
   function mutate(aura) {
-    const muts = AURAS.filter(a => a.mutationOf === aura.id);
-    if (!muts.length || Math.random() >= 1 / MUTATION_ODDS) return aura;
-    return muts[Math.floor(Math.random() * muts.length)];
+    for (const m of AURAS) {
+      if (m.mutationOf === aura.id && Math.random() < aura.chance / m.chance) return m;
+    }
+    return aura;
   }
 
   return { roll, randomDisplay, mutate, rarest, base, byRarity };

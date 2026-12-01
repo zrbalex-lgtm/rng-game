@@ -4,6 +4,7 @@
 
 // Mutations: rare variants of an aura. When that aura is rolled, there is a
 // 1 in MUTATION_ODDS chance it comes out mutated instead (so it is 50x rarer).
+// A mutation can also set its own chance; its odds are then base chance / mutation chance.
 const MUTATION_ODDS = 50;
 
 const TIERS = {
@@ -86,6 +87,7 @@ const AURAS = [
   { id: 'nuclear_meltdown', name: 'Nuclear: Meltdown', chance: 48000 * MUTATION_ODDS, tier: 'cosmic', mutationOf: 'nuclear' },
   { id: 'singularity_collapse', name: 'Galaxy: Collapse', chance: 16384 * MUTATION_ODDS, tier: 'cosmic', mutationOf: 'singularity' },
   { id: 'blackhole_whitehole', name: 'Black Hole: White Hole', chance: 30000 * MUTATION_ODDS, tier: 'cosmic', mutationOf: 'blackhole' },
+  { id: 'shadow_monarch', name: 'Shadow: Monarch', chance: 1200000000, tier: 'unstable', mutationOf: 'voidwalker' },
   { id: 'null_nihility', name: 'Null: Nihility', chance: 720000 * MUTATION_ODDS, tier: 'phenomenal', mutationOf: 'null' },
 
   // Event-only: can drop only during a Glitch event (see events.js)
