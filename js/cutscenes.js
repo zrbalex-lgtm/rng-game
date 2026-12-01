@@ -7694,7 +7694,8 @@ const Cutscene = (() => {
     function layout(width, height) { W = width; H = height; cx = width / 2; hor = height * 0.45; M = Math.min(width, height); F = M * 0.9; }
 
     // World -> screen. Eye height 1 above the floor; y is height above the floor.
-    function P(x, y, z) { return [cx + x * F / z, hor + (1 - y) * F / z]; }
+    let eye = 1;   // camera height above the floor (part 2 raises it)
+    function P(x, y, z) { return [cx + x * F / z, hor + (eye - y) * F / z]; }
 
     function buildWorld() {
       pillars = [];
@@ -7863,9 +7864,21 @@ const Cutscene = (() => {
       c.globalCompositeOperation = 'source-over';
 
       // The lone figure standing in the middle, back to the camera
+      drawFigure(c, cz, prog(t, 0.6, 1.6), t > P1.JOB ? 0.6 * prog(t, P1.JOB, P1.END) : 0, 0);
+
+      // Vignette
+      const v = c.createRadialGradient(cx, H * 0.5, M * 0.3, cx, H * 0.5, Math.hypot(W, H) * 0.6);
+      v.addColorStop(0, 'rgba(0,0,0,0)');
+      v.addColorStop(1, 'rgba(0,0,0,0.8)');
+      c.fillStyle = v;
+      c.fillRect(0, 0, W, H);
+    }
+
+    // The lone figure (back to the camera). rim = purple outline strength, arm = 0..1 raising the right arm
+    function drawFigure(c, cz, alpha, rim, arm) {
       const [fx, fyy] = P(0, 0, FIG_Z - cz);
       const s = F / (FIG_Z - cz);
-      c.globalAlpha = prog(t, 0.6, 1.6);
+      c.globalAlpha = alpha;
       c.fillStyle = '#050407';
       c.beginPath();
       c.ellipse(fx, fyy - s * 0.92, s * 0.07, s * 0.09, 0, 0, Math.PI * 2);   // head
@@ -7882,20 +7895,29 @@ const Cutscene = (() => {
       c.lineTo(fx - s * 0.11, fyy - s * 0.42);
       c.closePath();
       c.fill();
-      // Rim light from the cracks below
-      if (t > P1.JOB) {
-        c.strokeStyle = `rgba(${PURPLE},${0.6 * prog(t, P1.JOB, P1.END)})`;
+      if (rim > 0) {
+        c.strokeStyle = `rgba(${PURPLE},${rim})`;
         c.lineWidth = 1.2;
         c.stroke();
       }
+      // Right arm swinging up and out
+      if (arm > 0) {
+        const a = Math.PI * 0.5 - arm * Math.PI * 0.72;   // from hanging down to raised up-right
+        const x0 = fx + s * 0.12, y0 = fyy - s * 0.76;
+        c.strokeStyle = '#050407';
+        c.lineCap = 'round';
+        c.lineWidth = s * 0.06;
+        c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + Math.cos(a) * s * 0.42, y0 + Math.sin(a) * s * 0.42); c.stroke();
+        c.strokeStyle = `rgba(${PURPLE},${rim})`;
+        c.lineWidth = 1.2;
+        c.stroke();
+        c.lineCap = 'butt';
+        // Purple energy in the raised hand
+        c.globalCompositeOperation = 'lighter';
+        glow(c, x0 + Math.cos(a) * s * 0.44, y0 + Math.sin(a) * s * 0.44, s * 0.12, PURPLE, arm * alpha);
+        c.globalCompositeOperation = 'source-over';
+      }
       c.globalAlpha = 1;
-
-      // Vignette
-      const v = c.createRadialGradient(cx, H * 0.5, M * 0.3, cx, H * 0.5, Math.hypot(W, H) * 0.6);
-      v.addColorStop(0, 'rgba(0,0,0,0)');
-      v.addColorStop(1, 'rgba(0,0,0,0.8)');
-      c.fillStyle = v;
-      c.fillRect(0, 0, W, H);
     }
 
     // Rounded holographic window. k = open amount (0..1), col = 'r,g,b'
@@ -8005,18 +8027,255 @@ const Cutscene = (() => {
         const dots = '.'.repeat(1 + Math.floor(t * 3) % 3);
         const pct = Math.floor(prog(t, P1.JOB + 0.4, P1.DARK) * 100);
         windowBox(c, open, mix > 0.05 ? col : BLUE, [['JOB CHANGE' + dots, 99, true], [`progress  ${pct}%`, 99, false], ['class: ??????', 99, false]], null, t);
-        sliceGlitch(c, 10 + prog(t, P1.JOB, P1.END) * 40, H * 0.6, H * 0.92);
+        if (open > 0.05) sliceGlitch(c, 10 + prog(t, P1.JOB, P1.END) * 40, H * 0.6, H * 0.92);
       }
     }
 
+    // ---------------- Part 2: "Arise" (10-20 s) ----------------
+    const P2 = { ARM: 10.6, INK: 10.4, ARISE: 11.4, FIRST: 12.0, PULL: 12.5, ELITE1: 16.2, ELITE2: 16.8, WAVE: 18.0, END: 20 };
+    let soldiers = [], smoke = [];
+
+    // Soldier silhouettes in local units (x across, y up), height 1
+    const SHAPE_SOLDIER = [[-0.1, 0], [-0.12, 0.45], [-0.15, 0.55], [-0.22, 0.78], [-0.1, 0.83], [-0.09, 0.97], [0, 1.02], [0.09, 0.97], [0.1, 0.83], [0.22, 0.78], [0.15, 0.55], [0.12, 0.45], [0.1, 0], [0.02, 0], [0, 0.4], [-0.02, 0]];
+    // Big knight: horned helm, wide pauldrons, cape flaring to the ground
+    const SHAPE_KNIGHT = [[-0.32, 0], [-0.2, 0.5], [-0.3, 0.78], [-0.16, 0.84], [-0.13, 0.86], [-0.22, 1.08], [-0.08, 0.95], [0, 0.99], [0.08, 0.95], [0.22, 1.08], [0.13, 0.86], [0.16, 0.84], [0.3, 0.78], [0.2, 0.5], [0.32, 0]];
+    // Winged beast: hunched body, jagged wings spread wide
+    const SHAPE_BEAST = [[-0.12, 0], [-0.16, 0.4], [-0.3, 0.6], [-0.75, 1.0], [-0.6, 0.78], [-0.68, 0.72], [-0.5, 0.62], [-0.55, 0.52], [-0.2, 0.62], [-0.08, 0.8], [-0.05, 0.88], [0, 0.85], [0.05, 0.88], [0.08, 0.8], [0.2, 0.62], [0.55, 0.52], [0.5, 0.62], [0.68, 0.72], [0.6, 0.78], [0.75, 1.0], [0.3, 0.6], [0.16, 0.4], [0.12, 0]];
+
+    function buildArmy() {
+      soldiers = [];
+      // First one rises alone right behind the figure
+      soldiers.push({ x: 0.0, z: FIG_Z + 1.4, h: 1.1, shape: SHAPE_SOLDIER, rise: P2.FIRST, spear: false, eye: 0.06, row: 0 });
+      for (let r = 0; r < 11; r++) {
+        const z = FIG_Z + 1.4 + r * 1.25;
+        const n = 7 + r * 3, spread = 2.6 + r * 1.2;
+        for (let i = 0; i < n; i++) {
+          const x = -spread + (i + 0.5) / n * spread * 2 + (Math.random() - 0.5) * 0.4;
+          soldiers.push({ x, z: z + (Math.random() - 0.5) * 0.5, h: 1.0 + Math.random() * 0.2, shape: SHAPE_SOLDIER, rise: P2.FIRST + 0.6 + r * 0.3 + Math.random() * 0.5, spear: Math.random() < 0.4, eye: 0.06, row: r + 1 });
+        }
+      }
+      // Closer ranks on both sides of the figure (they fill the lower screen)
+      for (let r = 0; r < 3; r++) {
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < 3; i++) {
+            const x = side * (2.0 + r * 0.5 + i * 0.8 + Math.random() * 0.2);
+            soldiers.push({ x, z: FIG_Z - 0.2 - r * 0.8, h: 1.0 + Math.random() * 0.15, shape: SHAPE_SOLDIER, rise: P2.FIRST + 1.2 + r * 0.35 + Math.random() * 0.4, spear: Math.random() < 0.5, eye: 0.06, row: 0 });
+          }
+        }
+      }
+      // The two elites flank the figure
+      soldiers.push({ x: -1.1, z: FIG_Z + 0.5, h: 1.7, shape: SHAPE_KNIGHT, rise: P2.ELITE1, sword: true, eye: 0.07, row: 0, elite: true });
+      soldiers.push({ x: 1.2, z: FIG_Z + 0.5, h: 1.4, shape: SHAPE_BEAST, rise: P2.ELITE2, eye: 0.05, row: 0, elite: true });
+      soldiers.sort((a, b) => b.z - a.z);
+      smoke = [];
+    }
+
+    // Camera for part 2: pulls back and rises to show the army
+    function cam2(t) {
+      const k = ease.inOut(prog(t, P2.PULL, 17.2));
+      return { cz: 1.6 - k * 2.0, eye: 1 + k * 1.6, hor: H * (0.45 - k * 0.24) };
+    }
+
+    function drawSoldier(c, s, t, cz, dt) {
+      const k = ease.outCubic(prog(t, s.rise, s.rise + (s.elite ? 1.0 : 0.7)));
+      if (k <= 0) return;
+      const z = s.z - cz;
+      if (z < 0.4) return;
+      const sink = (1 - k) * s.h;
+      const fog = clamp(1 - (z - 6) / 22, 0.25, 1);
+      const q = (lx, ly) => P(s.x + lx * s.h, Math.max(0, ly * s.h - sink), z);
+      c.globalAlpha = fog;
+      c.fillStyle = '#0a0610';
+      c.beginPath();
+      s.shape.forEach(([lx, ly], i) => { const [px, py] = q(lx, ly); if (i) c.lineTo(px, py); else c.moveTo(px, py); });
+      c.closePath();
+      c.fill();
+      c.strokeStyle = `rgba(${PURPLE},${(s.elite ? 0.7 : 0.35) * fog})`;
+      c.lineWidth = s.elite ? 1.6 : 1;
+      c.stroke();
+      // Weapons
+      if (s.spear || s.sword) {
+        const [ax, ay] = s.sword ? q(0.36, 0) : q(0.26, 0.15);
+        const [bx, by] = s.sword ? q(0.36, 0.9) : q(0.26, 1.35);
+        c.strokeStyle = s.sword ? `rgba(200,170,255,${0.8 * fog})` : `rgba(${PURPLE},${0.45 * fog})`;
+        c.lineWidth = s.sword ? 3 : 1.2;
+        c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+      }
+      // Eyes: open once risen, flare in the wave at the end
+      const open = prog(t, s.rise + 0.4, s.rise + 0.7);
+      const wave = Math.max(0, 1 - Math.abs((t - P2.WAVE) * 6 - s.row) / 2);
+      if (open > 0 && sink < s.h * 0.1) {
+        const sc = F / z;
+        c.globalCompositeOperation = 'lighter';
+        for (const ex of [-s.eye, s.eye]) {
+          const [px, py] = q(ex / s.h, 0.92);
+          if (s.elite || z < 5) {
+            glow(c, px, py, sc * (s.elite ? 0.09 : 0.05) * (1 + wave), s.elite ? '200,120,255' : '120,140,255', open * fog * (0.8 + wave));
+          } else {
+            // Rank and file: cheap bright dots (hundreds of them)
+            const d = Math.max(1.2, sc * 0.025) * (1 + wave);
+            c.globalAlpha = open * fog;
+            c.fillStyle = wave > 0.3 ? '#d9d0ff' : '#8f9bff';
+            c.fillRect(px - d / 2, py - d / 2, d, d);
+          }
+        }
+        // Purple aura flames on the elites
+        if (s.elite) {
+          const [px, py] = q(0, 0.5);
+          glow(c, px, py, sc * s.h * 0.45 * (0.9 + 0.1 * Math.sin(t * 9)), PURPLE, 0.14 * open);
+        }
+        c.globalCompositeOperation = 'source-over';
+      }
+      // Shadow smoke pouring off while it rises
+      if (k < 1 && Math.random() < dt * (s.elite ? 40 : 6) && smoke.length < 260) {
+        const [px, py] = q((Math.random() - 0.5) * 0.4, 0);
+        smoke.push({ x: px, y: py, vx: (Math.random() - 0.5) * 20, vy: -20 - Math.random() * 40, life: 0, s: (F / z) * (0.08 + Math.random() * 0.12) * (s.elite ? 2 : 1) });
+      }
+    }
+
+    // Ink pool spreading over the floor from beneath the figure
+    function drawInk(c, t, cz) {
+      const r = ease.inCubic(prog(t, P2.INK, 14.2)) * 40 + prog(t, P2.INK, P2.INK + 0.6) * 0.8;
+      if (r <= 0) return;
+      c.globalAlpha = 1;
+      c.beginPath();
+      let first = true;
+      for (let i = 0; i <= 64; i++) {
+        const a = i / 64 * Math.PI * 2;
+        const rr = r * (1 + 0.07 * Math.sin(a * 5 + t * 3) + 0.04 * Math.sin(a * 11 - t * 4));
+        const z = Math.max(0.5, FIG_Z + Math.sin(a) * rr - cz);
+        const [px, py] = P(Math.cos(a) * rr, 0, z);
+        if (first) { c.moveTo(px, py); first = false; } else c.lineTo(px, py);
+      }
+      c.closePath();
+      c.fillStyle = '#060309';
+      c.fill();
+      c.strokeStyle = `rgba(${PURPLE},0.8)`;
+      c.lineWidth = 2;
+      c.stroke();
+      c.globalCompositeOperation = 'lighter';
+      const [px, py] = P(0, 0, FIG_Z - cz);
+      glow(c, px, py, M * 0.5, PURPLE, 0.25 * (1 - prog(t, 14, 16) * 0.5));
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    function drawArise(c, t) {
+      const d = t - P2.ARISE;
+      if (d < 0 || d > 2.3) return;
+      const slam = ease.outCubic(clamp(d / 0.18, 0, 1));
+      const sc = 2.4 - slam * 1.4;
+      const a = Math.min(1, d / 0.08) * (1 - prog(t, P2.ARISE + 1.7, P2.ARISE + 2.3));
+      const y = H * 0.2;
+      const size = Math.min(72, W * 0.17);
+      c.save();
+      c.translate(cx, y);
+      c.scale(sc, sc);
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = `900 ${size}px system-ui, sans-serif`;
+      try { c.letterSpacing = `${Math.round(size * 0.12)}px`; } catch (e) {}
+      c.globalAlpha = a * 0.5;
+      c.strokeStyle = `rgb(${PURPLE})`;
+      c.lineWidth = 10;
+      c.strokeText('ARISE', 0, 0);
+      c.globalAlpha = a;
+      c.fillStyle = '#f4ecff';
+      c.fillText('ARISE', 0, 0);
+      try { c.letterSpacing = '0px'; } catch (e) {}
+      c.restore();
+      // Shockwave from the word
+      if (d < 0.7) {
+        const k = d / 0.7;
+        c.globalCompositeOperation = 'lighter';
+        glow(c, cx, y, size * (2 + k * 4), PURPLE, 0.7 * (1 - k));
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = (1 - k) * 0.7;
+        c.strokeStyle = '#e6d6ff';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.ellipse(cx, y, size * 2.6 + k * W, size * 0.9 + k * W * 0.35, 0, 0, Math.PI * 2);
+        c.stroke();
+      }
+    }
+
+    function part2(c, t, dt) {
+      const { cz, eye: e, hor: h2 } = cam2(t);
+      eye = 1;
+      hor = H * 0.45;
+      // The dungeon fades away (frozen at the end of part 1)
+      // (gone before ARISE so the old scene isn't drawn underneath for long)
+      const gone = prog(t, P1.END + 0.2, P2.ARISE - 0.1);
+      if (gone < 1) {
+        part1(c, P1.END - 0.001, 0);
+        c.globalAlpha = gone;
+        c.fillStyle = '#030205';
+        c.fillRect(0, 0, W, H);
+      }
+      eye = e;
+      hor = h2;
+      // Endless dark plain with purple fog at the horizon
+      if (gone > 0) {
+        c.globalAlpha = gone;
+        const sky = c.createLinearGradient(0, 0, 0, hor);
+        sky.addColorStop(0, '#030205');
+        sky.addColorStop(1, '#1a0d2a');
+        c.fillStyle = sky;
+        c.fillRect(0, 0, W, hor);
+        const ground = c.createLinearGradient(0, hor, 0, H);
+        ground.addColorStop(0, '#120a1c');
+        ground.addColorStop(1, '#050308');
+        c.fillStyle = ground;
+        c.fillRect(0, hor, W, H - hor);
+        c.globalCompositeOperation = 'lighter';
+        glow(c, cx, hor, W * 0.9, PURPLE, 0.25 * gone);
+        c.globalCompositeOperation = 'source-over';
+      }
+      drawInk(c, t, cz);
+
+      // Soldiers behind the figure (far to near), then the figure, then anyone in front
+      for (const s of soldiers) if (s.z > FIG_Z) drawSoldier(c, s, t, cz, dt);
+      drawFigure(c, cz, 1, 0.6 + 0.3 * Math.sin(t * 4), ease.outCubic(prog(t, P2.ARM, P2.ARISE)) * (1 - prog(t, 15.5, 16.5) * 0.6));
+      for (const s of soldiers) if (s.z <= FIG_Z) drawSoldier(c, s, t, cz, dt);
+
+      // Smoke
+      c.globalCompositeOperation = 'source-over';
+      for (let i = smoke.length - 1; i >= 0; i--) {
+        const p = smoke[i];
+        p.life += dt;
+        if (p.life > 1.4) { smoke.splice(i, 1); continue; }
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        c.globalAlpha = (1 - p.life / 1.4) * 0.3;
+        c.fillStyle = p.life < 0.3 ? '#3a1d5c' : '#120a1e';
+        c.beginPath(); c.arc(p.x, p.y, p.s * (1 + p.life), 0, Math.PI * 2); c.fill();
+      }
+      c.globalAlpha = 1;
+
+      // Low shadow mist rolling over the ground in the foreground
+      const mist = prog(t, P2.PULL, 15);
+      if (mist > 0) {
+        c.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 3; i++) glow(c, W * (0.2 + i * 0.3) + Math.sin(t * 0.7 + i * 2) * 30, H * 0.82, W * 0.55, '90,40,150', 0.16 * mist);
+        c.globalCompositeOperation = 'source-over';
+      }
+      drawArise(c, t);
+
+      // Vignette
+      const v = c.createRadialGradient(cx, H * 0.5, M * 0.35, cx, H * 0.5, Math.hypot(W, H) * 0.6);
+      v.addColorStop(0, 'rgba(0,0,0,0)');
+      v.addColorStop(1, 'rgba(0,0,0,0.75)');
+      c.fillStyle = v;
+      c.fillRect(0, 0, W, H);
+    }
+
     return {
-      // While only part 1 exists the title shows after it; moves to ~30 s once all parts are in
-      textAt: 10.4,
-      autoCloseAt: 30,
+      // While parts 1-2 exist the title shows after part 2; moves to ~30 s once part 3 is in
+      textAt: 20.4,
+      autoCloseAt: 40,
 
       init(width, height) {
         layout(width, height);
         buildWorld();
+        buildArmy();
       },
 
       resize(width, height) { layout(width, height); },
@@ -8030,8 +8289,14 @@ const Cutscene = (() => {
         // Rumble from the eyes waking up, building during the job change
         let shake = t > P1.EYES ? 1.5 : 0;
         if (t > P1.JOB) shake = 1.5 + prog(t, P1.JOB, P1.END) * 5;
+        if (t >= P1.END) {
+          // Part 2: hits on ARISE and when the elites rise, rumble while the army rises
+          shake = t < 16.5 && t > P2.FIRST ? 2 : 0;
+          [[P2.ARISE, 16], [P2.ELITE1 + 0.3, 8], [P2.ELITE2 + 0.3, 8], [P2.WAVE, 5]].forEach(([k, a]) => { const d = t - k; if (d >= 0 && d < 0.5) shake = Math.max(shake, a * (1 - d / 0.5)); });
+        }
         if (shake > 0) c.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
-        part1(c, Math.min(t, P1.END - 0.001), dt);
+        if (t < P1.END) part1(c, t, dt);
+        else part2(c, Math.min(t, P2.END - 0.001), dt);
         c.restore();
         c.globalAlpha = 1;
         c.globalCompositeOperation = 'source-over';
