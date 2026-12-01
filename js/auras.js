@@ -57,6 +57,7 @@ const AURAS = [
   // Added in batch 1
   { id: 'thunderstorm', name: 'Thunderstorm',  chance: 2500,    tier: 'divine' },
   { id: 'sakura',       name: 'Sakura',        chance: 5000,    tier: 'cosmic' },
+  { id: 'jackpot',      name: 'Jackpot',       chance: 7777,    tier: 'cosmic' },
   { id: 'volcano',      name: 'Volcano',       chance: 8000,    tier: 'cosmic' },
   { id: 'blackhole',    name: 'Black Hole',    chance: 30000,   tier: 'cosmic' },
   { id: 'nuclear',      name: 'Nuclear',       chance: 48000,   tier: 'cosmic' },

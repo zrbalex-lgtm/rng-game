@@ -6170,5 +6170,238 @@ const Cutscene = (() => {
     };
   };
 
+  // =====================================================================
+  // Scene: Jackpot (1 in 7,777, ~5.5 s) - a slot machine hits 7-7-7
+  //   0.2  a slot machine with chasing marquee lights appears
+  //   0.7  three reels spin
+  //   2.0  reel 1 stops on 7, reel 2 stops on 7...
+  //   2.6  ...reel 3 slows down painfully... 7!
+  //   3.6  JACKPOT: gold flash, spinning light beams, a fountain of coins
+  // =====================================================================
+  SCENES.jackpot = () => {
+    const SYMBOLS = ['7', 'BAR', '★', '♦', '$', '♣'];
+    const STOPS = [2.0, 2.6, 3.6];   // when each reel lands on 7
+    const T_WIN = 3.6;
+    let W, H, cx, cy, M, coins = [], reels = [];
+
+    function layout(width, height) { W = width; H = height; cx = width / 2; cy = height * 0.38; M = Math.min(width, height); }
+
+    function roundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    }
+
+    function symbolStyle(sym) {
+      if (sym === '7') return ['#ff3b3b', 'bold'];
+      if (sym === 'BAR') return ['#ffd36b', 'bold'];
+      if (sym === '★') return ['#ffe66b', 'normal'];
+      if (sym === '♦') return ['#4fc8ff', 'normal'];
+      if (sym === '$') return ['#6ee7a8', 'bold'];
+      return ['#b48cff', 'normal'];
+    }
+
+    return {
+      flashAt: T_WIN,
+      flashColor: '#fff1b8',
+      textAt: 5.0,
+      autoCloseAt: 18,
+
+      init(width, height) {
+        layout(width, height);
+        // Each reel keeps a position (in symbols) that scrolls; it ends exactly on a 7
+        reels = [0, 1, 2].map(i => ({ pos: Math.random() * SYMBOLS.length, speed: 22 + i * 2 }));
+        coins = [];
+      },
+
+      resize: layout,
+
+      draw(c, t, dt, width, height) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+        c.fillStyle = '#07040c';
+        c.fillRect(0, 0, width, height);
+        const win = t >= T_WIN;
+        const wd = t - T_WIN;
+        c.save();
+        if (wd >= 0 && wd < 0.6) c.translate((Math.random() - 0.5) * 18 * (1 - wd / 0.6), (Math.random() - 0.5) * 18 * (1 - wd / 0.6));
+
+        // ---- Spinning light beams behind the machine after the win ----
+        if (win) {
+          c.globalCompositeOperation = 'lighter';
+          const k = Math.min(1, wd / 0.5);
+          for (let i = 0; i < 14; i++) {
+            const a = i / 14 * Math.PI * 2 + t * 0.6;
+            c.globalAlpha = 0.12 * k;
+            c.fillStyle = i % 2 ? '#ffd36b' : '#fff4c2';
+            c.beginPath();
+            c.moveTo(cx, cy);
+            c.lineTo(cx + Math.cos(a - 0.08) * H, cy + Math.sin(a - 0.08) * H);
+            c.lineTo(cx + Math.cos(a + 0.08) * H, cy + Math.sin(a + 0.08) * H);
+            c.closePath();
+            c.fill();
+          }
+          glow(c, cx, cy, M * 0.9, '255,200,80', 0.35 * k);
+          c.globalCompositeOperation = 'source-over';
+        }
+
+        // ---- The machine ----
+        const appear = ease.outCubic(prog(t, 0.1, 0.6));
+        const mw = Math.min(width * 0.86, 340), mh = mw * 0.62;
+        const mx = cx - mw / 2, my = cy - mh / 2 + (1 - appear) * 40;
+        c.globalAlpha = appear;
+        roundRect(c, mx - 14, my - 14, mw + 28, mh + 28, 22);
+        const body = c.createLinearGradient(0, my - 14, 0, my + mh + 14);
+        body.addColorStop(0, '#5a1430');
+        body.addColorStop(1, '#2a0716');
+        c.fillStyle = body;
+        c.fill();
+        c.lineWidth = 3;
+        c.strokeStyle = '#ffd36b';
+        c.stroke();
+
+        // Chasing marquee bulbs around the frame (go wild after the win)
+        const bulbs = 30;
+        for (let i = 0; i < bulbs; i++) {
+          const f = i / bulbs;
+          let x, y;
+          const per = 2 * (mw + 28) + 2 * (mh + 28);
+          let d = f * per;
+          if (d < mw + 28) { x = mx - 14 + d; y = my - 14; }
+          else if ((d -= mw + 28) < mh + 28) { x = mx + mw + 14; y = my - 14 + d; }
+          else if ((d -= mh + 28) < mw + 28) { x = mx + mw + 14 - d; y = my + mh + 14; }
+          else { d -= mw + 28; x = mx - 14; y = my + mh + 14 - d; }
+          const on = win ? Math.sin(t * 30 + i) > 0 : (Math.floor(t * 10) + i) % 3 === 0;
+          c.globalAlpha = appear;
+          c.fillStyle = on ? '#fff4c2' : '#7a5a20';
+          c.beginPath();
+          c.arc(x, y, 4, 0, Math.PI * 2);
+          c.fill();
+          if (on) {
+            c.globalCompositeOperation = 'lighter';
+            glow(c, x, y, 12, '255,220,120', 0.6 * appear);
+            c.globalCompositeOperation = 'source-over';
+          }
+        }
+
+        // ---- Reels ----
+        const rw = (mw - 40) / 3, rh = mh - 30, top = my + 15;
+        const cell = rh / 1.6;   // symbol height (a bit more than one symbol visible)
+        reels.forEach((r, i) => {
+          const rx = mx + 10 + i * (rw + 10);
+          const stopAt = STOPS[i];
+          // Speed: fast while spinning, the last reel slows down slowly for suspense
+          const slowStart = i === 2 ? stopAt - 1.0 : stopAt - 0.35;
+          if (t < 0.7) {
+            r.speed = 0;
+          } else if (t < slowStart) {
+            r.speed = 22 + i * 2;
+            r.pos += r.speed * dt;
+          } else if (t < stopAt) {
+            // Glide smoothly into the next 7 (symbol index 0)
+            if (r.target === undefined) {
+              r.from = r.pos;
+              const travel = (22 + i * 2) * (stopAt - slowStart) * 0.33;
+              r.target = Math.ceil((r.pos + travel) / SYMBOLS.length) * SYMBOLS.length;
+            }
+            const k = ease.outCubic(prog(t, slowStart, stopAt));
+            const prev = r.pos;
+            r.pos = r.from + (r.target - r.from) * k;
+            r.speed = (r.pos - prev) / Math.max(dt, 0.001);
+          } else {
+            r.speed = 0;
+            if (r.target !== undefined) r.pos = r.target;
+            if (!r.landed) r.landed = t;
+          }
+
+          c.save();
+          roundRect(c, rx, top, rw, rh, 10);
+          c.fillStyle = '#fbf6ea';
+          c.fill();
+          c.clip();
+          // Landing bounce
+          const bounce = r.landed ? Math.sin(Math.min(1, (t - r.landed) / 0.3) * Math.PI) * cell * 0.12 : 0;
+          const base = Math.floor(r.pos);
+          const frac = r.pos - base;
+          for (let k = -2; k <= 2; k++) {
+            const idx = ((base + k) % SYMBOLS.length + SYMBOLS.length) % SYMBOLS.length;
+            const sym = SYMBOLS[idx];
+            const y = top + rh / 2 + (k - frac) * cell + bounce;
+            const [col, weight] = symbolStyle(sym);
+            c.fillStyle = col;
+            c.font = `${weight} ${sym === 'BAR' ? cell * 0.38 : cell * 0.62}px system-ui, sans-serif`;
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            // Motion blur look while spinning fast
+            c.globalAlpha = r.speed > 8 ? 0.55 : 1;
+            c.fillText(sym, rx + rw / 2, y);
+            if (r.speed > 8) c.fillText(sym, rx + rw / 2, y - cell * 0.15);
+          }
+          // Shading top/bottom of the drum
+          const sh = c.createLinearGradient(0, top, 0, top + rh);
+          sh.addColorStop(0, 'rgba(0,0,0,0.45)');
+          sh.addColorStop(0.3, 'rgba(0,0,0,0)');
+          sh.addColorStop(0.7, 'rgba(0,0,0,0)');
+          sh.addColorStop(1, 'rgba(0,0,0,0.45)');
+          c.globalAlpha = 1;
+          c.fillStyle = sh;
+          c.fillRect(rx, top, rw, rh);
+          c.restore();
+          // Winning reels glow
+          if (r.landed) {
+            c.globalCompositeOperation = 'lighter';
+            glow(c, rx + rw / 2, top + rh / 2, rw * 0.7, '255,80,80', (win ? 0.55 + 0.25 * Math.sin(t * 12) : 0.35));
+            c.globalCompositeOperation = 'source-over';
+          }
+        });
+        c.textAlign = 'start';
+        c.textBaseline = 'alphabetic';
+        // Pay line
+        c.globalAlpha = 0.8 * appear;
+        c.fillStyle = '#ffd36b';
+        c.fillRect(mx - 4, my + mh / 2 - 1, mw + 8, 2);
+
+        // ---- Coin fountain ----
+        if (win) {
+          if (wd < 1.6) {
+            for (let i = 0; i < 9; i++) {
+              const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.8;
+              const v = 380 + Math.random() * 520;
+              coins.push({ x: cx + (Math.random() - 0.5) * mw * 0.6, y: my + mh, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 6 + Math.random() * 6, spin: Math.random() * 6.28, vs: 6 + Math.random() * 10 });
+            }
+          }
+          for (let i = coins.length - 1; i >= 0; i--) {
+            const co = coins[i];
+            co.vy += 900 * dt;
+            co.x += co.vx * dt;
+            co.y += co.vy * dt;
+            co.spin += co.vs * dt;
+            if (co.y > height + 30) { coins.splice(i, 1); continue; }
+            const flip = Math.abs(Math.cos(co.spin));   // coins flip as they fly
+            c.globalAlpha = 1;
+            c.fillStyle = flip > 0.5 ? '#ffd36b' : '#c9962c';
+            c.beginPath();
+            c.ellipse(co.x, co.y, co.r * Math.max(0.15, flip), co.r, 0, 0, Math.PI * 2);
+            c.fill();
+            if (flip > 0.6) {
+              c.fillStyle = '#fff1b8';
+              c.beginPath();
+              c.ellipse(co.x - co.r * 0.25 * flip, co.y - co.r * 0.3, co.r * 0.25 * flip, co.r * 0.25, 0, 0, Math.PI * 2);
+              c.fill();
+            }
+          }
+        }
+
+        c.restore();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+
   return { setup, has, play, tap, get active() { return running; } };
 })();
